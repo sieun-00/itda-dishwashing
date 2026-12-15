@@ -259,7 +259,7 @@
         <button type="button" class="k-option" data-practice="virtual">
           <span class="k-opt-pic sink" aria-hidden="true"></span>
           <i class="ic" data-ic="monitor" aria-hidden="true"></i>
-          <span class="k-opt-text"><strong>화면으로 연습하기</strong><small>마우스나 카메라(내 손)로 화면 속 그릇을 닦아요</small></span>
+          <span class="k-opt-text"><strong>화면으로 연습하기</strong><small>카메라(내 손)나 마우스로 화면 속 그릇을 닦아요</small></span>
           <i class="ic k-opt-chev" data-ic="chev" aria-hidden="true"></i>
         </button>
         <button type="button" class="k-option" data-practice="real" id="realOption" hidden>
@@ -606,9 +606,16 @@
       <div class="input-pick virtual-only" hidden>
         <h2>어떻게 닦을까요?</h2>
         <div class="seg k-input-seg" data-name="input" role="group" aria-label="닦는 방법">
-          <button type="button" class="on" data-value="touch"><b>마우스 · 터치로 하기</b><small>화면을 눌러서 닦아요</small></button>
-          <button type="button" data-value="camera"><b>카메라로 하기</b><small>카메라가 내 손을 알아봐요</small></button>
+          <button type="button" class="on" data-value="camera"><b>카메라로 하기</b><small>카메라가 내 손을 알아봐요</small></button>
+          <button type="button" data-value="touch"><b>마우스 · 터치로 하기</b><small>카메라가 안 될 때 화면을 눌러서 닦아요</small></button>
         </div>
+        <!-- v8(12-16): 어떤 카메라를 쓸지(노트북 카메라 · USB 카메라 · Mac에서는 가까이 있는 아이폰도) -->
+        <div class="cam-pick" id="camPick">
+          <label for="camSelect">카메라</label>
+          <select id="camSelect"><option value="">자동으로 고르기</option></select>
+          <button type="button" class="cam-find" id="camFind">카메라 찾기</button>
+        </div>
+        <p class="cam-hint" id="camHint">Mac에서는 가까이 있는 아이폰도 카메라로 고를 수 있어요.</p>
         <p class="input-note" id="inputNote" role="status"></p>
       </div>
       <button type="button" class="primary" id="startBtn">연습 시작하기</button>

@@ -402,8 +402,8 @@ var HandInput = class {
   // 켜 두기만 하고, 손으로 조작할지는 mode가 정한다
   async startCamera(video, onStatus) {
     onStatus("카메라를 켜는 중…");
-    // v8(12-16): 고른 카메라(실전 연습과 같은 기억)를 먼저, 아이폰 · 가상 카메라는 나중에
-    const best = (await camBest("real")).best;
+    // v8(12-16): 시작 화면에서 고른 카메라를 먼저, 안 골랐으면 노트북 카메라(아이폰 · 가상 카메라는 나중에)
+    const best = await camPicked("hand") || (await camBest("hand")).best;
     const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 30 }, ...best ? { deviceId: { exact: best.deviceId } } : { facingMode: "user" } }, audio: false });
     video.srcObject = stream;
     await video.play();
@@ -5818,6 +5818,9 @@ function camScore(d, kind, saved) {
   let s = 50;
   if (saved && L === saved) s -= 30;
   if (kind === "kit" && CAM_KIT.test(L)) s -= 40;
+  // v8(12-16): 화면으로 연습(손 · 학습자 얼굴)은 노트북 내장 카메라를 먼저, 키트(수도꼭지) 카메라는 나중에
+  if (kind === "hand" && CAM_BUILTIN.test(L)) s -= 10;
+  if (kind === "hand" && CAM_KIT.test(L)) s += 20;
   if (CAM_FAR.test(L)) s += 40;
   else if (CAM_BUILTIN.test(L)) s += kind === "kit" ? 25 : 5;
   return s;
@@ -5828,6 +5831,19 @@ async function camList() {
   } catch {
     return [];
   }
+}
+// v8(12-16): 사람이 직접 고른 카메라(이름이 같은 카메라가 지금 있으면 그것). 없으면 null
+function camForget(kind) {
+  try {
+    const v = JSON.parse(localStorage.getItem(CAM_KEY) || "{}") || {};
+    delete v[kind];
+    localStorage.setItem(CAM_KEY, JSON.stringify(v));
+  } catch {
+  }
+}
+async function camPicked(kind) {
+  const saved = camSaved(kind);
+  return saved ? (await camList()).find((d) => d.label === saved) || null : null;
 }
 async function camBest(kind) {
   const list = await camList(), saved = camSaved(kind);
@@ -7550,7 +7566,8 @@ var Kit = class {
     c.list = await camList();
     this.camWatch.attach(stream);
   }
-  async startCamera(id = null) {
+  // remember: 이 카메라를 '키트 카메라'로 기억할지(화면으로 연습에서 켤 때는 기억하지 않는다)
+  async startCamera(id = null, remember = true) {
     const c = this.camera;
     c.status = "finding";
     c.lost = false;
@@ -7558,7 +7575,8 @@ var Kit = class {
     try {
       await this.openCamStream(id);
       c.status = "on";
-      camRemember("kit", c.label);
+      c.virt = !remember;
+      if (remember) camRemember("kit", c.label);
       try {
         localStorage.setItem("cam.kitOn", "1");
       } catch {
@@ -7591,6 +7609,11 @@ var Kit = class {
   ensureCamera(force = true) {
     const c = this.camera;
     if (c.status === "finding") return;
+    // v8(12-16): 화면으로 연습하려고 켠 카메라(노트북 · 아이폰 등)가 켜져 있으면 키트 카메라로 바꾼다
+    if (c.status === "on" && c.virt) {
+      this.startCamera(null);
+      return;
+    }
     if (c.status === "on") {
       if ((this.camWatch.ago ?? 0) > 1.5 && !this.camWatch.busy) this.camWatch.retry(true);
       return;
@@ -13255,10 +13278,10 @@ addEventListener("resize", resize);
 resize();
 var screen = "mode";
 var paused = false;
-var settings = { practice: "kit", teacher: "female", dishCount: 1, speed: "normal", guide: "both", picStyle: "illust", scrubSec: 6, input: "touch" };
+var settings = { practice: "kit", teacher: "female", dishCount: 1, speed: "normal", guide: "both", picStyle: "illust", scrubSec: 6, input: "camera" };
 // v7: 선생님 고르기 · 선생님용 설정(그릇 수 · 안내 속도 · 안내 방법 · 그림 종류)도 저장해서 다시 열면 그대로
 var SETUP_KEY = "setup.prefs";
-var SETUP_FIELDS = { teacher: ["female", "male"], dishCount: [1, 2, 3], speed: ["slow", "normal", "fast"], guide: ["both", "picture", "voice"], picStyle: ["illust", "photo"], input: ["touch", "camera"] };
+var SETUP_FIELDS = { teacher: ["female", "male"], dishCount: [1, 2, 3], speed: ["slow", "normal", "fast"], guide: ["both", "picture", "voice"], picStyle: ["illust", "photo"], input: ["camera", "touch"] };
 function saveSetup() {
   try {
     lsSet(SETUP_KEY, JSON.stringify(Object.fromEntries(Object.keys(SETUP_FIELDS).map((k) => [k, settings[k]]))));
@@ -14619,6 +14642,7 @@ function syncSetup() {
   // v8(12-16): 화면으로 연습할 때만 '어떻게 닦을까요?'(마우스 · 카메라)를 묻는다
   document.querySelectorAll(".virtual-only").forEach((el) => el.hidden = p !== "virtual");
   paintInputNote();
+  if (p === "virtual") paintCamPick();
 }
 document.querySelectorAll("#teacherChoices .choice").forEach((b) => b.addEventListener("click", () => {
   document.querySelectorAll("#teacherChoices .choice").forEach((x) => x.classList.toggle("selected", x === b));
@@ -14922,7 +14946,9 @@ function begin() {
   }
   stage(false);
   // v8(2차): 화면으로 연습해도 학습자 카메라를 켠다(학습자 화면 구석 · 선생님 화면). 카메라로 하기(손 인식)는 그 카메라를 쓴다
-  if (p === "kit" || p === "virtual" && !(settings.input === "camera" && input.camReady)) kit.ensureCamera(true);
+  // v8(12-16): 화면으로 연습은 고른 카메라(없으면 노트북 카메라)를, 키트는 키트 카메라를 켠다
+  if (p === "kit") kit.ensureCamera(true);
+  else if (p === "virtual" && !(settings.input === "camera" && input.camReady)) virtualCamera();
   if (p === "real") {
     screen = "real";
     canvas.classList.remove("shown");
@@ -14957,6 +14983,7 @@ async function startHands() {
   try {
     await input.startCamera($5("#video"), (t) => st.textContent = t);
     st.textContent = "";
+    paintCamPick();
   } catch (err) {
     console.warn("손 인식 카메라를 켜지 못했어요", err);
     $5("#video").srcObject?.getTracks?.().forEach((t) => t.stop());
@@ -14967,6 +14994,59 @@ async function startHands() {
   }
   btn.disabled = false;
 }
+// v8(12-16): 화면으로 연습할 때 켤 카메라(손 인식이 아니어도 학습자 화면 구석 · 선생님 화면에 보낸다)
+async function virtualCamera() {
+  const c = kit.camera;
+  if (c.status === "finding") return;
+  const want = await camPicked("hand") || (await camBest("hand")).best;
+  if (c.status === "on" && (!want || c.id === want.deviceId)) {
+    if ((kit.camWatch.ago ?? 0) > 1.5 && !kit.camWatch.busy) kit.camWatch.retry(true);
+    return;
+  }
+  kit.startCamera(want?.deviceId || null, false);
+}
+// v8(12-16): 어떤 카메라를 쓸지 고르기 — 노트북 카메라 · USB 카메라 · Mac에서는 가까이 있는 아이폰(연속성 카메라)도 목록에 나온다
+// 카메라를 한 번 허용하기 전에는 브라우저가 카메라 이름을 알려 주지 않아서 [카메라 찾기]로 먼저 허용을 받는다
+async function paintCamPick() {
+  const sel = $5("#camSelect");
+  if (!sel) return;
+  const named = (await camList()).filter((d) => d.label), saved = camSaved("hand");
+  const opt = (v, t) => `<option value="${escapeHTML(v)}">${escapeHTML(t)}</option>`;
+  sel.innerHTML = opt("", "자동으로 고르기 (노트북 카메라 먼저)") + named.map((d) => opt(d.label, camLabelShort(d.label))).join("") + (saved && !named.some((d) => d.label === saved) ? opt(saved, camLabelShort(saved) + " (지금 연결 안 됨)") : "");
+  sel.value = saved || "";
+  $5("#camFind").hidden = named.length > 0;
+  $5("#camHint").hidden = !/mac/i.test(navigator.platform || navigator.userAgent || "");
+}
+$5("#camFind").addEventListener("click", async () => {
+  const st = $5("#inputNote");
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    s.getTracks().forEach((t) => t.stop());
+    st.classList.remove("error");
+    paintInputNote();
+  } catch (err) {
+    st.classList.add("error");
+    st.textContent = err?.name === "NotAllowedError" ? "카메라를 쓸 수 없어요. 주소창 왼쪽의 자물쇠에서 카메라를 허용해 주세요." : "카메라를 찾지 못했어요. 카메라가 연결됐는지 확인해 주세요.";
+  }
+  paintCamPick();
+});
+$5("#camSelect").addEventListener("change", (e) => {
+  const v = e.target.value;
+  if (v) camRemember("hand", v);
+  else camForget("hand");
+  // 이미 켜 둔 손 카메라는 끄고, 시작할 때 고른 카메라로 다시 켠다
+  if (input.camReady) {
+    $5("#video").srcObject?.getTracks?.().forEach((t) => t.stop());
+    $5("#video").srcObject = null;
+    input.camReady = false;
+  }
+  handTried = false;
+  $5("#inputNote").classList.remove("error");
+  paintInputNote();
+});
+navigator.mediaDevices?.addEventListener?.("devicechange", () => {
+  if (settings.practice === "virtual") paintCamPick();
+});
 function paintInputNote() {
   const st = $5("#inputNote");
   if (!st || st.classList.contains("error")) return;
@@ -15073,7 +15153,7 @@ function applyPersonal() {
   wipeOrder = saved("kit.wipeOrder", WIPE_ORDERS);
   chosen = saved(KEY2, FACE_STYLES);
   voiceRateNow = null;
-  const prefs = readJSON(SETUP_KEY, {}), base = { teacher: "female", dishCount: 1, speed: "normal", guide: "both", picStyle: "illust", input: "touch" };
+  const prefs = readJSON(SETUP_KEY, {}), base = { teacher: "female", dishCount: 1, speed: "normal", guide: "both", picStyle: "illust", input: "camera" };
   for (const [k, ok] of Object.entries(SETUP_FIELDS)) settings[k] = ok.includes(prefs[k]) ? prefs[k] : base[k];
   settings.kitLevel = kitLevel(localStorage.getItem(LEVEL_KEY)).id;
   settings.levelScreen = localStorage.getItem(LEVEL_SCREEN_KEY) === "skip" ? "skip" : "show";

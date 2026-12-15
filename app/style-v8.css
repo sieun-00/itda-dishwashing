@@ -95,3 +95,13 @@
 .cloud-only { display: none; }
 .cloud-mode .cloud-only { display: block; }
 .cloud-mode [data-person-add], .cloud-mode .k-person-row [data-do="remove"] { display: none; }
+
+/* v8(12-16): 화면으로 연습 — 어떤 카메라를 쓸지 */
+.cam-pick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cam-pick label { font-size: 16px; font-weight: 800; }
+.cam-pick select { flex: 1; min-width: 220px; min-height: 48px; padding: 0 12px; border: 2px solid #E5E5EA; border-radius: 14px; background: #fff; font: inherit; font-size: 16px; font-weight: 600; color: inherit; }
+.cam-pick select:focus-visible { outline: 3px solid var(--ink, #1D1D1F); outline-offset: 1px; }
+.cam-find { min-height: 48px; padding: 0 16px; border: 2px solid var(--ink, #1D1D1F); border-radius: 14px; background: #fff; font: inherit; font-size: 16px; font-weight: 800; color: inherit; cursor: pointer; }
+.cam-find[hidden] { display: none; }
+.cam-hint { margin: -4px 0 0; font-size: 14px; color: #6E6E73; }
+.cam-hint[hidden] { display: none; }

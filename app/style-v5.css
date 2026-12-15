@@ -1,0 +1,416 @@
+@charset "utf-8";
+/* =================================================================
+   v5 (2026-11-09): 설거지통을 위에서 내려다본 화면
+   - 왼쪽의 커다란 물빛 설거지통과 그릇이 처음부터 끝까지 같은 자리에 있다(화면의 주인공)
+   - 오른쪽은 카드 없이 글과 단추만
+   - 색은 키트에서 왔다: 스펀지 노랑 = 지금 할 일 · 수세미 초록 = 해냈어요 · 흰 그릇 · 물빛 바탕
+   - 글꼴은 나눔스퀘어라운드 유지(2026-10-29 확정)
+   ================================================================= */
+
+:root {
+  --ink: #103A3E;
+  --ink-soft: #456569;
+  --paper: #FFFFFF;
+  --bg: #E3F1F2;
+  --sub: #F1F8F9;
+  --line: #C5DEE1;
+  --tub: #C7E4E9;
+  --tub-deep: #AFD6DD;
+  --accent: #FFD23C;
+  --accent-ink: #2A2300;
+  --ok: #14885A;
+  --hint: #FFF4C8;
+  --warn: #9A4A06;
+  --warn-bg: #FFE9CC;
+  --shadow: 0 2px 10px rgba(16, 58, 62, 0.12);
+  --side: min(600px, 46vw);
+}
+
+html, body { background: var(--bg); color: var(--ink); }
+#scene { z-index: 1; }
+
+:where(button, summary, a, input):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+/* ---------- 설거지통과 그릇 ---------- */
+.k-stage { position: fixed; inset: 0 var(--side) 0 0; z-index: 2; overflow: hidden; }
+#bowl { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+
+.k-signal { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 10px 24px; border-radius: 999px; background: #fff; color: var(--ink); font-size: 24px; font-weight: 800; white-space: nowrap; box-shadow: var(--shadow); }
+.k-signal[data-state="good"] { background: var(--ok); color: #fff; }
+.k-signal[data-state="warn"] { background: var(--accent); color: var(--accent-ink); }
+
+.k-sim { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--ink-soft); font-size: 16px; font-weight: 700; }
+.k-sim p { margin: 0; }
+.k-sim-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.k-sim button { min-height: 44px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font-size: 17px; font-weight: 700; }
+
+/* ---------- 오른쪽 화면(첫 화면 · 선생님 · 연결 · 결과) ---------- */
+.k-screen { position: fixed; inset: 0 0 0 auto; width: var(--side); z-index: 10; overflow-y: auto; touch-action: pan-y; background: var(--bg); }
+.k-col { display: flex; flex-direction: column; justify-content: safe center; gap: 16px; min-height: 100%; padding: 28px 40px 28px 32px; }
+.k-col h1 { margin: 0; font-size: 44px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; word-break: keep-all; }
+.k-col > .primary { margin-top: 4px; }
+
+.k-link { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 12px 6px 4px; border: 0; background: none; color: var(--ink); font-size: 20px; font-weight: 700; }
+
+.primary { display: inline-flex; align-items: center; justify-content: center; gap: 0.4em; min-height: 72px; border-radius: 20px; background: var(--accent); color: var(--accent-ink); font-size: 28px; font-weight: 800; }
+.primary:disabled { background: #E3E3E8; color: #48484A; opacity: 1; cursor: not-allowed; font-size: 22px; }
+.ghost { min-height: 56px; background: #fff; color: var(--ink); font-size: 21px; }
+
+.k-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4em; min-height: 56px; padding: 8px 20px; border: 2px solid var(--ink); border-radius: 16px; background: #fff; color: var(--ink); font-size: 21px; font-weight: 800; white-space: nowrap; touch-action: manipulation; }
+.k-btn.main { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.k-btn.quiet { border-color: var(--line); font-weight: 700; }
+.k-btn.sent { border-color: var(--ok); background: var(--ok); color: #fff; }
+.k-btn:disabled { opacity: 0.55; cursor: progress; }
+.k-btn:active, .primary:active, .k-option:active { transform: scale(0.98); box-shadow: none; }
+
+/* 첫 화면 */
+.k-hello { display: flex; align-items: center; gap: 12px; }
+.k-hello .pic { width: 72px; height: 72px; }
+.k-hello .pic svg { width: 100%; height: 100%; }
+.k-hello p { margin: 0; font-size: 24px; font-weight: 800; }
+.k-options { display: grid; gap: 14px; margin-top: 8px; }
+.k-option { display: flex; align-items: center; gap: 18px; width: 100%; min-height: 112px; padding: 16px 24px; border: 2px solid var(--line); border-radius: 22px; background: #fff; color: var(--ink); text-align: left; touch-action: manipulation; }
+.k-option.main { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.k-option:hover { border-color: var(--ink); }
+.k-option .ic { width: 52px; height: 52px; }
+.k-option strong { display: block; font-size: 30px; font-weight: 800; }
+.k-option small { display: block; margin-top: 2px; font-size: 21px; font-weight: 700; word-break: keep-all; }
+
+/* 선생님 고르기 */
+.k-teachers { gap: 14px; }
+.k-teachers .choice { flex-direction: column; gap: 8px; padding: 18px; border: 2px solid var(--line); border-radius: 22px; background: #fff; font-size: 24px; font-weight: 800; }
+.k-teachers .choice.selected { border: 3px solid var(--ink); background: #fff; }
+.k-teachers .choice .pic { width: 130px; height: 130px; }
+.k-settings { margin-top: 0; padding: 12px 16px; border: 0; border-radius: 16px; background: var(--sub); }
+.k-settings summary { min-height: 32px; font-size: 19px; color: var(--ink-soft); }
+.k-settings .row { font-size: 19px; }
+.seg { background: #DCEBED; }
+.seg button { min-height: 44px; padding: 7px 16px; font-size: 18px; }
+.seg button.on { background: #fff; color: var(--ink); }
+.teacher-link { background: #fff; font-size: 16px; color: var(--ink-soft); }
+.teacher-link .code { background: var(--accent); color: var(--accent-ink); }
+
+/* 키트 연결 */
+.k-water { display: flex; align-items: center; gap: 8px; margin: -4px 0 0; font-size: 20px; font-weight: 700; color: var(--ink-soft); word-break: keep-all; }
+.k-rows { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.k-row { display: flex; align-items: center; gap: 14px; min-height: 80px; padding: 10px 14px; border-radius: 18px; background: #fff; }
+.k-row-ic { width: 40px; height: 40px; color: var(--ink); }
+.k-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.k-row-text b { font-size: 26px; font-weight: 800; }
+.k-row-state { font-size: 18px; font-weight: 700; color: var(--ink-soft); word-break: keep-all; }
+.k-row-state:empty { display: none; }
+.k-row[data-state="on"] .k-row-state { color: var(--ok); }
+.k-row[data-state="on"] .k-row-state::before { content: "\2713\00a0"; }
+.k-row[data-state="lost"] .k-row-state { color: var(--warn); }
+.k-row-err { padding: 2px 14px 6px; font-size: 18px; font-weight: 700; color: var(--warn); word-break: keep-all; }
+.k-cam-thumb { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; overflow: hidden; border-radius: 10px; }
+.k-row-cam[data-state="on"] .k-cam-thumb { width: 88px; height: 56px; }
+.k-row-cam[data-state="on"] .k-cam-thumb .ic { display: none; }
+.k-cam-video { display: none; width: 100%; height: 100%; object-fit: cover; }
+.k-row-cam[data-state="on"] .k-cam-video { display: block; }
+.k-unsupported { padding: 18px; border-radius: 18px; background: var(--warn-bg); font-size: 20px; word-break: keep-all; }
+.k-unsupported p { margin: 4px 0 12px; }
+.k-check { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 18px; border-radius: 18px; background: var(--hint); font-size: 25px; font-weight: 800; word-break: keep-all; }
+.k-check-dot { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--accent-ink) inset; }
+.k-check[data-pass="1"] { background: var(--ok); color: #fff; }
+.k-check[data-pass="1"] .k-check-dot { background: #fff; box-shadow: none; }
+.k-nokit { margin: 0; text-align: center; }
+.k-textbtn { min-height: 44px; border: 0; background: none; color: var(--ink); font-size: 19px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.k-dev { font-size: 15px; color: var(--ink-soft); }
+.k-dev summary { min-height: 28px; font-size: 16px; font-weight: 700; }
+.k-dev p { margin: 6px 0; }
+.k-dev input { width: 100%; }
+.k-dev-reeds { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.k-dev-reeds span { padding: 4px 0; border-radius: 6px; background: #fff; text-align: center; font-weight: 700; }
+.k-dev-reeds span.on { background: var(--ok); color: #fff; }
+
+/* ---------- 연습 중 ---------- */
+.k-practice { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+.k-practice > * { pointer-events: auto; }
+.k-status { flex: none; padding: 6px 12px; border-radius: 999px; font-size: 16px; font-weight: 700; color: var(--ok); }
+.k-status::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: currentColor; }
+.k-status[data-state="lost"] { color: var(--warn); }
+
+.k-banner { padding: 14px 18px; border-radius: 16px; background: var(--warn-bg); color: var(--warn); font-size: 22px; font-weight: 800; word-break: keep-all; }
+.k-banner p { margin: 0; }
+.k-banner-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+/* ---------- 결과 ---------- */
+.summary-card { text-align: left; }
+.summary-card .sum-sub { justify-content: flex-start; margin: -6px 0 0; font-size: 24px; color: var(--ink); }
+.summary-card ul { margin: 0; gap: 6px; }
+.summary-card li { min-height: 52px; background: #fff; font-size: 21px; }
+.summary-card li span:last-child { font-size: 19px; }
+.summary-card li .self { color: var(--ok); }
+.summary-card li .help { color: var(--warn); }
+.summary-card ul.sum-stats { grid-template-columns: repeat(3, 1fr); }
+.summary-card .sum-stats li { background: var(--sub); text-align: center; align-items: center; }
+.summary-card .sum-stats b { font-size: 26px; }
+.summary-card .sum-stats li span:last-child { font-size: 16px; color: var(--ink-soft); word-break: keep-all; }
+.summary-card .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.summary-card .buttons .primary { grid-column: 1 / -1; margin-top: 4px; }
+.summary-card .buttons .ghost { margin: 0; border: 0; }
+
+/* 묻기 창 */
+.overlay { background: rgba(16, 58, 62, 0.4); backdrop-filter: none; }
+.ask-leave { padding: 32px; }
+.ask-leave h1 { font-size: 36px; }
+.ask-leave .lead { font-size: 22px; color: var(--ink-soft); }
+.ask-leave .ghost { border: 2px solid var(--line); }
+
+/* ---------- 화면으로 연습하기: 색만 맞춤 ---------- */
+.hint-btn .ic, .act.hint .ic, .modal-card h2 .ic { color: var(--ink); }
+.stages li.done, .real-stages li.done { color: var(--ok); }
+.toast { background: var(--ink); }
+.real { background: var(--bg); }
+
+/* ---------- 낮은 화면(1366×768 노트북) ---------- */
+@media (max-height: 800px) {
+  .k-col { gap: 12px; padding-top: 16px; padding-bottom: 16px; }
+  .k-col h1 { font-size: 38px; }
+  .k-row { min-height: 68px; padding: 6px 12px; }
+  .k-row-text b { font-size: 23px; }
+  .k-teachers .choice .pic { width: 88px; height: 88px; }
+  .k-teachers .choice { flex-direction: column; justify-content: center; gap: 4px; padding: 10px; }
+  .primary { min-height: 62px; font-size: 25px; }
+  .summary-card li { min-height: 42px; padding-top: 4px; padding-bottom: 4px; }
+}
+
+/* ---------- 좁은 창: 위에 그릇, 아래에 안내 ---------- */
+@media (max-width: 900px), (orientation: portrait) {
+  :root { --side: 100vw; }
+  .k-stage { inset: 0 0 auto 0; height: 44vh; }
+  .k-screen { inset: 44vh 0 0 0; width: auto; }
+  .k-col { justify-content: flex-start; padding: 18px 16px; }
+  .k-col h1 { font-size: 32px; }
+  .k-row { flex-wrap: wrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* =================================================================
+   애플 느낌 (2026-11-09 사용자 선택): 밝은 회색 바탕 · 파랑 포인트 하나 · 알약 단추 · 반투명 칩
+   이용자가 잘 보도록 글씨는 애플보다 크고 굵게 유지한다
+   ================================================================= */
+:root {
+  --font: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --ink: #1D1D1F;
+  --ink-soft: #6E6E73;
+  --bg: #F5F5F7;
+  --sub: #FAFAFC;
+  --line: #E0E0E0;
+  --tub: #E8E8ED;
+  --tub-deep: #DCDCE2;
+  --accent: #0071E3;
+  --accent-ink: #FFFFFF;
+  --ok: #248A3D;
+  --hint: #EAF3FE;
+  --warn: #B25000;
+  --warn-bg: #FFF1E0;
+}
+.k-col h1, .card h1 { font-weight: 600; letter-spacing: -0.025em; }
+.primary, .k-btn, .k-option strong, .k-teachers .choice, .k-row-text b, .k-check, .k-link, .back-btn, .hint-btn, .confirm-btn { font-weight: 600; }
+.k-option small, .k-row-state, .k-water { font-weight: 400; }
+.primary, .k-btn, .ghost, .confirm-btn { border-radius: 999px; }
+.k-btn { border-width: 1px; border-color: var(--accent); color: var(--accent); }
+.k-btn.main { color: var(--accent-ink); }
+.k-btn.quiet { color: var(--ink); }
+.k-option { border: 1px solid var(--line); border-radius: 18px; }
+.k-option .ic { color: inherit; }
+.k-row, .k-teachers .choice { border-radius: 18px; }
+.k-teachers .choice { border: 1px solid var(--line); }
+.k-teachers .choice.selected { border: 2px solid var(--accent); }
+.k-check { color: var(--ink); }
+.k-check-dot { box-shadow: none; }
+
+/* ---------- 연습 중: 화면으로 연습하기와 같은 배치 ---------- */
+.k-stage.k-full { inset: 0; width: auto; background: url("assets/background.jpg") 50% 35% / cover no-repeat; }
+.k-stage.k-hero { background: url("assets/kit/hero.jpg") 46% 50% / cover no-repeat; }
+.k-stage.k-hero #bowl { display: none; }
+.k-stage:not(.k-full):not(.k-hero) { background: url("assets/background.jpg") 58% 40% / cover no-repeat; }
+.k-practice > .teacher { pointer-events: none; }
+.chip, .back-btn, .stages, .dish-count, .hint-btn { background: rgba(255, 255, 255, 0.82); backdrop-filter: saturate(180%) blur(20px); box-shadow: none; }
+.stages li.now { background: var(--ink); color: #fff; }
+.bubble { background: rgba(255, 255, 255, 0.92); backdrop-filter: saturate(180%) blur(20px); box-shadow: none; }
+.bubble::after { border-right-color: rgba(255, 255, 255, 0.92); }
+.bubble p { font-weight: 600; letter-spacing: -0.02em; }
+.k-status { position: fixed; top: 72px; right: 16px; background: rgba(255, 255, 255, 0.82); backdrop-filter: saturate(180%) blur(20px); }
+.k-stage.k-full .k-signal { left: 16px; bottom: 20px; transform: none; background: rgba(29, 29, 31, 0.86); color: #fff; font-weight: 600; }
+.k-stage.k-full .k-signal[data-state="good"] { background: var(--ok); }
+.k-stage.k-full .k-signal[data-state="warn"] { background: #fff; color: var(--ink); }
+.k-banner { position: fixed; top: 116px; right: 16px; width: min(264px, 26vw); font-size: 20px; }
+.k-sim { position: fixed; right: 16px; bottom: 16px; width: 330px; padding: 10px 12px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, 0.86); backdrop-filter: saturate(180%) blur(20px); color: var(--ink-soft); font-size: 14px; }
+.k-sim button { min-height: 40px; padding: 4px 10px; border-radius: 999px; font-size: 14px; }
+.k-sim button.next { border-color: transparent; background: var(--accent); color: var(--accent-ink); }
+.k-sim p { min-height: 2.6em; line-height: 1.3; word-break: keep-all; }
+
+
+/* 도움말: 선생님 말풍선 안에 순서대로 */
+.bubble p .k-say { display: grid; gap: 4px; font-size: clamp(21px, 2.1vw, 28px); line-height: 1.32; }
+.bubble p .k-say > span { display: flex; align-items: center; gap: 10px; word-break: keep-all; }
+.bubble p .k-say b { flex: none; display: grid; place-items: center; width: 1.35em; height: 1.35em; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 0.8em; font-weight: 600; }
+
+/* 선생님은 얼굴만 */
+.teacher .avatar { height: 96px; }
+
+/* 첫 화면의 설정 */
+.k-settings-btn { margin-left: auto; }
+.k-faces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.k-face { position: relative; display: grid; justify-items: center; gap: 6px; min-height: 44px; padding: 12px 8px 10px; border: 1px solid var(--line); border-radius: 18px; background: #fff; color: var(--ink); touch-action: manipulation; }
+.k-face:active { transform: scale(0.98); }
+.k-face.on { border: 2px solid var(--accent); padding: 11px 7px 9px; }
+.k-face.on::after { content: "\2713"; position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 16px; font-weight: 700; }
+.k-face-pics { display: flex; gap: 6px; }
+.k-face-pics svg { width: min(84px, 8.4vw); height: min(84px, 8.4vw); overflow: visible; }
+.k-face-name { font-size: 22px; font-weight: 600; }
+
+/* 얼굴만 쓰므로 낮은 화면에서도 위아래로 놓는다(style.css의 #teacherChoices 규칙을 덮는다) */
+#teacherChoices .choice { flex-direction: column; gap: 6px; white-space: nowrap; }
+#teacherChoices .choice .pic { width: 100px; height: 100px; }
+
+/* 앱에 넣은 글꼴(인터넷 없이 동작). 굵기가 하나뿐인 글꼴은 가짜 굵게가 생기지 않도록 전 범위로 선언한다 */
+@font-face { font-family: "Pretendard"; font-weight: 45 920; font-display: swap; src: url("assets/fonts/PretendardVariable.woff2") format("woff2"); }
+@font-face { font-family: "SUIT"; font-weight: 100 900; font-display: swap; src: url("assets/fonts/SUIT-Variable.woff2") format("woff2"); }
+@font-face { font-family: "Gowun Dodum"; font-weight: 100 900; font-display: swap; src: url("assets/fonts/GowunDodum-Regular.woff") format("woff"); }
+@font-face { font-family: "Jua"; font-weight: 100 900; font-display: swap; src: url("assets/fonts/Jua-Regular.woff") format("woff"); }
+
+/* 연습 버튼 모양 4가지 */
+.k-option .k-opt-pic, .k-option .k-opt-chev { display: none; }
+.k-option .k-opt-text { flex: 1; min-width: 0; }
+.k-opt-pic.kit { background: url("assets/kit/hero.jpg") 46% 50% / cover no-repeat; }
+.k-opt-pic.sink { background: url("assets/background.jpg") 55% 60% / cover no-repeat; }
+[data-look="b"] .k-option, [data-look="d"] .k-option { color: var(--ink); }
+[data-look="b"] .k-option small, [data-look="d"] .k-option small, [data-look="c"] .k-option:not(.main) small, [data-look="a"] .k-option:not(.main) small { color: var(--ink-soft); }
+[data-look="b"] .k-option .k-opt-chev, [data-look="d"] .k-option .k-opt-chev { display: block; flex: none; width: 26px; height: 26px; color: #86868B; }
+
+[data-look="b"] .k-option { gap: 14px; min-height: 104px; padding: 10px 14px 10px 10px; background: #fff; }
+[data-look="b"] .k-option.main { border: 2px solid var(--accent); background: #fff; color: var(--ink); }
+[data-look="b"] .k-option > .ic:not(.k-opt-chev) { display: none; }
+[data-look="b"] .k-option .k-opt-pic { display: block; flex: none; width: 112px; height: 84px; border-radius: 12px; }
+
+[data-look="c"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+[data-look="c"] .k-option { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 16px; min-height: 196px; padding: 18px; }
+[data-look="c"] .k-option .k-opt-text { flex: none; }
+[data-look="c"] .k-option strong { font-size: 24px; }
+[data-look="c"] .k-option small { font-size: 18px; }
+
+[data-look="d"] { gap: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: #fff; }
+[data-look="d"] .k-option { gap: 14px; min-height: 100px; padding: 16px; border: 0; border-radius: 0; background: transparent; }
+[data-look="d"] .k-option.main { background: transparent; color: var(--ink); }
+[data-look="d"] .k-option + .k-option { border-top: 1px solid var(--line); }
+[data-look="d"] .k-option > .ic:not(.k-opt-chev) { box-sizing: border-box; flex: none; width: 60px; height: 60px; padding: 13px; border-radius: 14px; background: #636366; color: #fff; }
+[data-look="d"] .k-option.main > .ic:not(.k-opt-chev) { background: var(--accent); }
+
+/* 설정 화면: 탭 */
+.k-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: #E8E8ED; }
+.k-tabs button { flex: 1; min-height: 46px; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font-size: 21px; font-weight: 600; touch-action: manipulation; }
+.k-tabs button[aria-selected="true"] { background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16); }
+
+/* 설정 화면: 버튼 미리 보기 */
+.k-look-box { display: block; width: 100%; height: 116px; overflow: hidden; pointer-events: none; }
+.k-look-mini { display: flex; flex-direction: column; width: 440px; margin: 0 auto; zoom: 0.4; text-align: left; }
+.k-look-mini .k-option { min-height: 104px; }
+.k-look-mini[data-look="c"] { display: grid; }
+
+/* 설정 화면: 글꼴 */
+.k-fonts { display: grid; gap: 8px; }
+.k-font { position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 72px; padding: 14px 48px 14px 18px; border: 1px solid var(--line); border-radius: 16px; background: #fff; color: var(--ink); text-align: left; touch-action: manipulation; }
+.k-font:active { transform: scale(0.98); }
+.k-font.on { border: 2px solid var(--accent); padding: 13px 47px 13px 17px; }
+.k-font.on::after { content: "\2713"; position: absolute; top: 50%; right: 12px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 16px; font-weight: 700; transform: translateY(-50%); }
+.k-font-sample { font-size: 24px; font-weight: 600; white-space: nowrap; }
+.k-font-name { flex: none; color: var(--ink-soft); font-size: 17px; font-weight: 400; }
+
+/* 버튼 제목은 낱말 중간에서 끊기지 않게 */
+.k-option strong { word-break: keep-all; }
+[data-look="b"] .k-option strong { font-size: 27px; }
+
+/* 색상: 흰 바탕의 글자·테두리는 --accent-text를 쓴다(노랑은 흰 바탕에서 안 보여서) */
+:root { --accent-text: #0071E3; }
+.k-btn:not(.main) { color: var(--accent-text); border-color: var(--accent-text); }
+.k-face.on, .k-font.on, .k-teachers .choice.selected, [data-look="b"] .k-option.main { border-color: var(--accent-text); }
+
+/* 아이콘 모양: 값은 가장 가까운 data-icons를 따른다(설정 미리 보기도 같은 규칙) */
+[data-icons="thin"], [data-icons="emoji"] { --ic-w: 2; --ic-bg: none; --ic-scale: 1; }
+[data-icons="bold"] { --ic-w: 3; --ic-bg: none; --ic-scale: 1; }
+[data-icons="badge"] { --ic-w: 2.2; --ic-bg: color-mix(in srgb, currentColor 14%, transparent); --ic-scale: 0.64; }
+.ic { border-radius: 50%; background: var(--ic-bg, none); }
+.ic svg { stroke-width: var(--ic-w, 2); transform: scale(var(--ic-scale, 1)); }
+.k-option .k-opt-chev { --ic-bg: none; --ic-scale: 1; }
+[data-look="d"] .k-option > .ic:not(.k-opt-chev) { --ic-scale: 1; border-radius: 14px; }
+
+/* 설정: 탭 5개, 아이콘 줄, 색 줄 */
+.k-tabs button { padding: 0 2px; font-size: 19px; white-space: nowrap; }
+.k-icon-row { display: flex; justify-content: center; gap: 4px; height: 70px; align-items: center; color: var(--ink); }
+.k-icon-row .ic { width: 30px; height: 30px; }
+.k-theme { align-items: center; }
+.k-swatch { flex: none; width: 36px; height: 36px; border-radius: 50%; }
+.k-theme .k-font-sample { flex: 1; }
+.k-pill { flex: none; padding: 6px 16px; border-radius: 999px; font-size: 18px; font-weight: 600; }
+
+/* 시작 전 화면: 선명한 사진을 화면 전체에 깔고, 가운데 유리 카드 위에 버튼을 얹는다 */
+.k-stage.k-hero { inset: 0; height: auto; background-position: 50% 50%; }
+.k-stage.k-hero ~ .k-screen { inset: 0; width: auto; --ink-soft: #3A3A3C; background: transparent; }
+.k-stage.k-hero ~ .k-screen:not(.hidden) { display: flex; box-sizing: border-box; padding: 16px; }
+.k-stage.k-hero ~ .k-screen .k-col { box-sizing: border-box; width: min(600px, 100%); min-height: 0; margin: auto; padding: 28px; border-radius: 28px; background: rgba(255, 255, 255, 0.62); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); }
+
+/* 첫 화면 설정 버튼: 눌리는 곳임을 알 수 있게 외곽선 */
+.k-link.k-settings-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 16px; border: 1.5px solid rgba(29, 29, 31, 0.55); border-radius: 999px; background: rgba(255, 255, 255, 0.55); color: var(--ink); text-decoration: none; }
+
+/* 시작 전 화면: 카드는 가운데에 두고, 사진은 위로 올려 그릇이 카드 위로 조금 보이게 한다 */
+@media (min-aspect-ratio: 1/1) {
+  .k-stage.k-hero { background-position: 50% min(0px, max(calc(100vh - 100vw), calc(27vh - 47vw))); }
+}
+
+/* 결과 화면: 시작 전 화면과 같은 유리 카드. 깨끗한 그릇은 왼쪽에 보인다 */
+.k-stage:has(~ #summary:not(.hidden)) { inset: 0; }
+.k-stage:has(~ #summary:not(.hidden)) #bowl { width: calc(100% - var(--side)); }
+/* 키트 연습 결과: 싱크대 장면(건조대의 그릇, 바구니의 수세미)을 그대로 둔다 */
+.k-stage.k-full:has(~ #summary:not(.hidden)) #bowl { width: 100%; }
+#summary.k-screen { background: transparent; }
+#summary.k-screen:not(.hidden) { display: flex; box-sizing: border-box; padding: 16px 16px 16px 0; }
+#summary.k-screen .k-col { box-sizing: border-box; width: 100%; min-height: 0; margin: auto 0; padding: 24px; border-radius: 28px; background: rgba(255, 255, 255, 0.62); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); }
+
+/* 글씨 크기: 글자가 있는 요소만 배율을 준다 */
+.bubble p, .k-col h1, .k-col h2, .k-hello p, .k-option strong, .k-option small, .primary, .k-btn, .k-link, .k-signal, .k-status, .k-banner, .k-water,
+.stages li, .back-btn, .hint-btn, .flip-btn, .confirm-btn, .k-row-text, .k-row-state, .k-check, .k-teachers .choice > span:last-child, .k-face-name,
+.summary-card li, #summaryList li, #sumStats li, #sumWhat, .ask-leave h1, .ask-leave .lead, .ghost, .settings summary, .settings .row > span {
+  zoom: var(--text-scale, 1);
+}
+.k-look-mini .k-option strong, .k-look-mini .k-option small, .k-dev-panel * { zoom: 1; }
+
+/* 탭 6개와 개발자 설정 */
+.k-tabs button { font-size: 17px; }
+.k-dev-link { align-self: center; color: var(--ink-soft); font-size: 17px; font-weight: 400; text-decoration: underline; }
+#devSettings .k-col { width: min(720px, 100%); }
+.k-dev-panel { display: grid; gap: 10px; }
+.k-dev-input { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 18px; resize: vertical; }
+.k-dev-list { display: grid; gap: 8px; max-height: min(48vh, 420px); overflow-y: auto; padding: 2px 6px 2px 2px; touch-action: pan-y; }
+.k-dev-group { margin: 8px 0 0; font-size: 18px; font-weight: 600; }
+.k-dev-group small { color: var(--ink-soft); font-size: 15px; font-weight: 400; }
+.k-dev-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.k-dev-row.edited { border: 2px solid var(--accent-text); padding: 9px; }
+.k-dev-from { grid-column: 1 / -1; margin: 0; color: var(--ink-soft); font-size: 15px; word-break: keep-all; }
+.k-dev-undo { min-height: 44px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font-size: 15px; }
+.k-dev-row:not(.edited) .k-dev-undo { visibility: hidden; }
+.k-dev-word { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.k-dev-note { margin: 0; color: var(--ink-soft); font-size: 17px; }
+/* 시간 탭: 이름과 설명 · 줄이기/숫자/늘리기 · 되돌리기 */
+.k-dev-time { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px 10px; }
+.k-dev-time-text { display: grid; gap: 2px; }
+.k-dev-time-text b { font-size: 18px; font-weight: 600; }
+.k-dev-time-text span { color: var(--ink-soft); font-size: 15px; word-break: keep-all; }
+.k-dev-stepper { display: flex; align-items: center; gap: 6px; }
+.k-dev-stepper .k-dev-input { width: 76px; padding: 8px 4px; text-align: center; font-variant-numeric: tabular-nums; }
+.k-dev-stepper button { flex: none; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--ink); font-size: 24px; line-height: 1; }
+.k-dev-stepper span { min-width: 1.1em; color: var(--ink-soft); font-size: 17px; }
+.k-dev-reset { align-self: center; font-size: 17px; }
+
+/* 개발자 설정: 목소리 */
+.k-voice { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 8px 6px 6px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.k-voice.on { border: 2px solid var(--accent-text); padding: 5px 7px 5px 5px; }
+.k-voice-pick { min-height: 44px; padding: 4px 12px; border: 0; background: none; color: var(--ink); font-size: 20px; font-weight: 600; text-align: left; }
+.k-voice.on .k-voice-pick::after { content: " \2713"; color: var(--accent-text); }
+.k-voice .k-dev-undo { visibility: visible; }

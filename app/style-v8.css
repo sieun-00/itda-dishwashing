@@ -1,0 +1,97 @@
+/* v8(12-15) — 실전 연습 그릇 확인(그릇 판별 모델) · 카메라 상태 · 연습 화면 이름표 · 이름 확인 */
+
+/* ---------- 연습 화면 위쪽 이름표(누가 연습 중인지) ---------- */
+.who-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 14px 4px 5px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92); color: var(--ink, #2b2620); font-size: 16px; white-space: nowrap; }
+.who-chip[hidden] { display: none; }
+.who-chip b { font-weight: 800; }
+.who-chip .k-ava { width: 30px; height: 30px; font-size: 12px; }
+.who-chip:not(:has(.k-ava)) { padding-left: 14px; }
+
+/* ---------- 이름 확인 ("○○ 님 맞아요?") ---------- */
+.k-person-confirm { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 10px 0 20px; text-align: center; }
+.k-person-confirm[hidden] { display: none; }
+.k-person-confirm .k-ava { width: 132px; height: 132px; font-size: 44px; }
+.k-person-confirm h1 { margin: 0; }
+.k-pc-btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.k-pc-btns button { min-width: 180px; min-height: 64px; font-size: 22px; }
+
+/* ---------- 실전 연습: 카메라 ---------- */
+.real-cam-head { gap: 8px; }
+.real-cam-head .cam-next { margin-left: auto; padding: 6px 12px; font-size: 14px; }
+.real-cam-head .cam-next[hidden] { display: none; }
+.real-cam-state { margin: 0; color: #8A6100; font-size: 14px; font-weight: 800; }
+.real-cam-state:empty { display: none; }
+.real[data-cam-health="lost"] .real-cam-state { color: #B23A0B; }
+
+/* ---------- 실전 연습 8단계: 그릇 확인 ---------- */
+.real[data-check="on"] .real-main { grid-template-columns: minmax(0, 1.05fr) minmax(340px, 1fr); }
+.real[data-check="on"] .real-cam-note { display: none; }
+.real[data-check="on"] .real-cam-view { background: #2b2f33; }
+/* 그릇 확인 중에는 카메라 그림 전체를 보여 줘야(잘리지 않게) 흰 상자가 모델이 보는 자리와 맞는다 */
+.real[data-check="on"] .real-cam-view video { object-fit: contain; }
+.real[data-check="on"][data-cam="on"] .cam-live { display: none; }
+.chk-box { position: absolute; z-index: 2; border: 4px solid #fff; border-radius: 16px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.32); pointer-events: none; }
+.chk-box[hidden] { display: none; }
+.chk-box span { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); padding: 3px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.92);
+  color: #2b2620; font-size: 15px; font-weight: 800; white-space: nowrap; }
+.real[data-check-state="busy"] .chk-box { border-color: #FFD23F; }
+.real[data-check-state="clean"] .chk-box { border-color: #4CC27A; }
+.real[data-check-state="food"] .chk-box, .real[data-check-state="bubble"] .chk-box { border-color: #FF7A45; }
+
+.real-check { display: flex; flex-direction: column; gap: 10px; flex: none; }
+.real-check[hidden] { display: none; }
+.chk-status { margin: 0; min-height: 1.4em; font-size: 19px; font-weight: 800; line-height: 1.35; word-break: keep-all; }
+.chk-status[data-state="clean"] { color: #1F6B3E; }
+.chk-status[data-state="food"], .chk-status[data-state="bubble"] { color: #B23A0B; }
+.chk-status[data-state="unsure"], .chk-status[data-state="error"] { color: #8A6100; }
+.chk-bars { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.chk-bars li { display: grid; grid-template-columns: 72px 1fr 48px; align-items: center; gap: 10px; color: #5E564B; font-size: 16px; font-weight: 700; }
+.chk-bars i { height: 14px; border-radius: 999px; background: #EEE6D8; overflow: hidden; }
+.chk-bars b { display: block; width: 0; height: 100%; border-radius: 999px; transition: width 0.45s ease; }
+.chk-bars [data-k="clean"] b { background: #2F9E5D; }
+.chk-bars [data-k="food"] b { background: #D9822B; }
+.chk-bars [data-k="bubble"] b { background: #3A86D9; }
+.chk-bars em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+.chk-bars li.win { color: #2b2620; font-weight: 900; }
+.real[data-check-mode="none"] .chk-bars, .real[data-check-mode="nocam"] .chk-bars { display: none; }
+#realCheckBtn { width: 100%; min-height: 58px; font-size: 21px; }
+#realCheckBtn[hidden] { display: none; }
+#realCheckBtn:disabled { opacity: 0.5; }
+
+@media (max-height: 760px) {
+  .chk-status { font-size: 16px; }
+  .chk-bars li { font-size: 14px; }
+  #realCheckBtn { min-height: 48px; font-size: 18px; }
+}
+
+/* ---------- v8(2차): 연습 화면 오른쪽 아래 학습자 카메라(키트 · 화면으로 연습) ---------- */
+.cam-pip { position: fixed; right: 16px; bottom: 16px; z-index: 6; width: 232px; border: 3px solid #fff; border-radius: 16px; overflow: hidden;
+  background: #2b2f33; box-shadow: 0 8px 24px rgba(17, 24, 39, 0.22); pointer-events: none; }
+.cam-pip[hidden] { display: none; }
+.cam-pip.up { bottom: 150px; }
+.cam-pip canvas { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; }
+.cam-pip-label { position: absolute; left: 8px; top: 8px; padding: 2px 9px; border-radius: 999px; background: rgba(20, 20, 20, 0.62); color: #fff; font-size: 12px; font-weight: 700; }
+.cam-pip-state { position: absolute; left: 0; right: 0; bottom: 0; padding: 5px 8px; font-size: 13px; font-weight: 800; color: #fff; text-align: center; }
+.cam-pip[data-state="retry"] .cam-pip-state::after { content: "카메라 다시 연결하는 중…"; }
+.cam-pip[data-state="retry"] .cam-pip-state { background: rgba(138, 97, 0, 0.88); }
+.cam-pip[data-state="lost"] .cam-pip-state::after { content: "카메라가 멈췄어요"; }
+.cam-pip[data-state="lost"] .cam-pip-state { background: rgba(178, 58, 11, 0.9); }
+
+/* ---------- v8(12-16): 화면으로 연습하기 — 어떻게 닦을까요?(마우스 · 카메라 손 인식) ---------- */
+.input-pick { display: flex; flex-direction: column; gap: 10px; }
+.input-pick[hidden] { display: none; }
+.input-pick h2 { margin: 6px 0 0; font-size: 22px; }
+#start .k-input-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0; background: none; border: 0; box-shadow: none; }
+#start .k-input-seg button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 84px; padding: 14px 16px; border: 2px solid #E5E5EA;
+  border-radius: 18px; background: #fff; color: var(--ink, #1D1D1F); text-align: left; box-shadow: none; }
+#start .k-input-seg button b { font-size: 19px; font-weight: 800; }
+#start .k-input-seg button small { font-size: 14px; font-weight: 500; color: #6E6E73; }
+#start .k-input-seg button.on { border-color: var(--ink, #1D1D1F); background: #FFF6D6; }
+.input-note { margin: 0; min-height: 1.3em; font-size: 15px; font-weight: 700; color: #6E6E73; }
+.input-note.error { color: #B23A0B; }
+
+/* ---------- v8 클라우드(12-16): 명단은 선생님 화면에서 만든다 ---------- */
+.cloud-only { display: none; }
+.cloud-mode .cloud-only { display: block; }
+.cloud-mode [data-person-add], .cloud-mode .k-person-row [data-do="remove"] { display: none; }

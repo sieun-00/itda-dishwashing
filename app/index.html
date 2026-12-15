@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>같이 해요, 자립</title>
+  <script src="js/persist.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style-v4.css">
+  <link rel="stylesheet" href="style-theme.css">
+  <link rel="stylesheet" href="style-v5.css">
+  <link rel="stylesheet" href="style-v6.css">
+  <link rel="stylesheet" href="style-v8.css">
+</head>
+<body>
+  <canvas id="scene" aria-label="싱크대 장면"></canvas>
+
+  <!-- ========== 설거지통과 그릇: 처음부터 끝까지 같은 자리에 있는 화면의 주인공 ========== -->
+  <div id="stage" class="k-stage k-hero">
+    <canvas id="bowl" role="img" aria-label="위에서 본 그릇과 수세미. 닦으면 거품이 생기고, 헹구면 사라져요."></canvas>
+  </div>
+
+  <!-- ========== 화면으로 연습하기: 화면 속 싱크대 ========== -->
+  <div id="hud" class="hidden" data-mode="touch">
+    <!-- v8(12-16): 카메라로 하기 — 내 손 카메라(v3와 같음) -->
+    <div class="cam"><canvas id="preview" width="320" height="180"></canvas><div class="cam-bar"><span>내 손 카메라</span><span id="camHands"></span></div></div>
+    <div class="teacher" id="teacher" data-mood="talk">
+      <button class="avatar" type="button" title="눌러서 다시 듣기" aria-label="안내 다시 듣기"></button>
+      <div class="bubble" aria-live="polite"><p></p></div>
+    </div>
+    <div class="mode-dock">
+      <button type="button" class="back-btn" id="backBtn"><i class="ic" data-ic="back" aria-hidden="true"></i>그만하기</button>
+      <span class="who-chip" hidden></span>
+    </div>
+    <ol class="stages" id="stages"></ol>
+    <div class="dish-count" id="dishCount" hidden></div>
+    <button type="button" id="flipBtn" class="flip-btn" hidden><i class="ic" data-ic="flip" aria-hidden="true"></i>그릇 뒤집기</button>
+
+    <div class="help-dock">
+      <div class="chip watch" id="watchChip" hidden><i class="ic" data-ic="bell" aria-hidden="true"></i>선생님이 보고 있어요</div>
+      <div class="help-row">
+        <button type="button" class="hint-btn" id="hintBtn"><i class="ic" data-ic="bulb" aria-hidden="true"></i>도와줘요</button>
+      </div>
+    </div>
+
+    <section class="confirm-box" id="confirm" hidden aria-live="polite">
+      <div class="nod-icon" aria-hidden="true"><i class="ic" data-ic="check" aria-hidden="true"></i></div>
+      <div class="confirm-text">
+        <strong id="confirmTitle">다 했으면 눌러요</strong>
+        <p id="confirmStatus"></p>
+      </div>
+      <button type="button" class="confirm-btn" id="confirmBtn"><i class="ic" data-ic="thumb" aria-hidden="true"></i>다 했어요</button>
+    </section>
+
+    <section id="check" class="check" hidden aria-label="그릇 확인">
+      <div class="check-head">
+        <span class="check-title"><i class="ic" data-ic="search" aria-hidden="true"></i>그릇 확인</span>
+      </div>
+      <div class="check-view">
+        <canvas id="checkCanvas" width="640" height="400"></canvas>
+        <div class="check-count" id="checkCount" aria-live="polite"></div>
+        <div class="check-result" id="checkResult" role="status" hidden>
+          <div class="emoji" aria-hidden="true"></div>
+          <strong></strong>
+          <p class="mean"></p>
+          <p class="todo"></p>
+        </div>
+      </div>
+      <div class="check-live" id="checkLive" aria-live="polite"></div>
+      <p class="check-foot" id="checkFoot"></p>
+      <button type="button" class="primary check-manual" id="checkManual" hidden>깨끗해요</button>
+      <pre class="check-debug" id="checkDebug" hidden></pre>
+    </section>
+  </div>
+
+  <!-- ========== 실전 연습용: 이번 범위 밖이라 첫 화면에서 숨김(주소 끝에 ?real=1) ========== -->
+  <section id="real" class="real" hidden data-cam="off" data-guide="both">
+    <header class="real-top">
+      <button type="button" class="back-btn" id="realBack"><i class="ic" data-ic="back" aria-hidden="true"></i>그만하기</button>
+      <span class="who-chip" hidden></span>
+      <ol class="real-stages" id="realStages"></ol>
+    </header>
+    <main class="real-main">
+      <section class="real-card real-step">
+        <div class="real-step-head">
+          <span class="step-no"><b id="realStepNo">1단계</b> / 11단계</span>
+          <span class="step-dots" id="realDots"></span>
+          <span class="chip dish-chip" id="realDish" hidden></span>
+        </div>
+        <div class="teacher real-teacher" id="realTeacher" data-mood="talk">
+          <button class="avatar" type="button" title="눌러서 다시 듣기" aria-label="안내 다시 듣기"></button>
+          <div class="bubble" aria-live="polite"><p></p></div>
+        </div>
+        <div class="real-pic" id="realPic" aria-hidden="true"></div>
+        <p class="real-caption" id="realCaption"></p>
+      </section>
+      <aside class="real-card real-cam">
+        <div class="real-cam-head">
+          <b><i class="ic" data-ic="camera" aria-hidden="true"></i>카메라</b>
+          <button type="button" class="ghost small cam-next" id="realCamNext" hidden>카메라 바꾸기</button>
+          <div class="seg"><button type="button" data-cam="on">켜기</button><button type="button" class="on" data-cam="off">끄기</button></div>
+        </div>
+        <div class="real-cam-view">
+          <video id="realVideo" playsinline muted></video>
+          <div class="chk-box" id="realChkBox" hidden aria-hidden="true"><span>그릇을 여기에</span></div>
+          <span class="cam-live">● 카메라 화면</span>
+          <div class="cam-off">
+            <div class="face" aria-hidden="true"><i class="ic" data-ic="camOff" aria-hidden="true"></i></div>
+            <b>카메라 없이도 할 수 있어요</b>
+            <button type="button" class="ghost small" id="realCamStart"><i class="ic" data-ic="camera" aria-hidden="true"></i>카메라 켜기</button>
+          </div>
+        </div>
+        <p class="real-cam-note">카메라는 싱크대를 비춰 선생님이 볼 수 있게 해요.</p>
+        <p class="real-cam-state" id="realCamState" role="status"></p>
+        <!-- v8(12-15): 8단계 그릇 확인 — 그릇 판별 모델(깨끗함 · 음식물 · 거품) -->
+        <div class="real-check" id="realCheck" hidden>
+          <p class="chk-status" id="realCheckStatus" role="status"></p>
+          <ul class="chk-bars">
+            <li data-k="clean"><span>깨끗해요</span><i><b></b></i><em>–</em></li>
+            <li data-k="food"><span>음식물</span><i><b></b></i><em>–</em></li>
+            <li data-k="bubble"><span>거품</span><i><b></b></i><em>–</em></li>
+          </ul>
+          <button type="button" class="primary" id="realCheckBtn"><i class="ic" data-ic="camera" aria-hidden="true"></i><span>확인하기</span></button>
+        </div>
+      </aside>
+    </main>
+    <nav class="real-actions">
+      <button type="button" class="act done" id="realDone"><i class="ic" data-ic="thumb" aria-hidden="true"></i><span>다 했어요</span></button>
+      <button type="button" class="act" id="realRepeat"><i class="ic" data-ic="sound" aria-hidden="true"></i><span>다시 듣기</span></button>
+      <button type="button" class="act hint" id="realHint"><i class="ic" data-ic="bulb" aria-hidden="true"></i><span>도와줘요</span></button>
+    </nav>
+    <div class="real-modal" id="realHelp" hidden>
+      <div class="modal-card">
+        <h2><i class="ic" data-ic="bulb" aria-hidden="true"></i>도와줘요</h2>
+        <p class="sub">이렇게 해 봐요</p>
+        <ol class="help-steps" id="realHelpList"></ol>
+        <div class="modal-btns">
+          <button type="button" class="ghost" id="realHelpRepeat"><i class="ic" data-ic="sound" aria-hidden="true"></i>다시 듣기</button>
+          <button type="button" class="primary" id="realHelpOk">알겠어요</button>
+        </div>
+      </div>
+    </div>
+    <div class="real-modal" id="realAsk" hidden>
+      <div class="modal-card ask-card">
+        <div class="ask-pic" id="realAskPic" aria-hidden="true"></div>
+        <div class="q" aria-hidden="true">?</div>
+        <h2>닦을 그릇이 더 있나요?</h2>
+        <div class="modal-btns">
+          <button type="button" class="ghost big" id="realMore"><i class="ic" data-ic="plus" aria-hidden="true"></i>더 있어요</button>
+          <button type="button" class="primary big" id="realNoMore"><i class="ic" data-ic="check" aria-hidden="true"></i>다 닦았어요</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 키트로 연습하기 ========== -->
+  <!-- 배치는 '화면으로 연습하기'와 같은 클래스를 쓴다. 도와줘요는 물리 버튼으로 받는다(main.js HELP_KEYS) -->
+  <section id="kitPractice" class="k-practice" hidden>
+    <div class="teacher" id="kitTeacher" data-mood="talk">
+      <button class="avatar" type="button" title="눌러서 다시 듣기" aria-label="안내 다시 듣기"></button>
+      <div class="bubble" aria-live="polite"><p></p></div>
+    </div>
+    <div class="mode-dock">
+      <button type="button" class="back-btn" id="kitPracticeBack"><i class="ic" data-ic="back" aria-hidden="true"></i>그만하기</button>
+      <span class="who-chip" hidden></span>
+      <span class="k-status" id="kitStatus" data-state="on" role="status"></span>
+    </div>
+    <!-- 여덟 곳을 얼마나 했는지(js/kit/zoneboard.js) -->
+    <div class="k-zones" id="kitZones" hidden></div>
+    <!-- 카메라를 쓸 수 없을 때: 저절로 넘어가지 않는다 -->
+    <div class="k-ask" id="kitCamWait" role="alertdialog" aria-label="수도꼭지 카메라 확인" hidden>
+      <p></p>
+      <div class="k-ask-btns">
+        <button type="button" class="k-btn main" data-camwait="on">카메라 켜기</button>
+        <button type="button" class="k-btn" data-camwait="without">카메라 없이 하기</button>
+      </div>
+    </div>
+    <!-- 단계가 바뀔 때: 제목만 있는 화면 -->
+    <div class="k-card" id="kitCard" hidden>
+      <p class="k-card-no"></p>
+      <h1 class="k-card-title"></h1>
+      <div class="k-card-path" aria-hidden="true"></div>
+    </div>
+    <div class="k-banner" id="kitBanner" role="alert" hidden>
+      <p id="kitBannerText"></p>
+      <div class="k-banner-btns" id="kitBannerBtns" hidden>
+        <button type="button" class="k-btn main" id="kitRetry">다시 연결하기</button>
+        <button type="button" class="k-btn" id="kitUseMouse">마우스로 계속하기</button>
+      </div>
+    </div>
+    <div class="k-sim" id="kitSim" hidden>
+      <p id="kitSimHint" aria-live="polite">미리 보기</p>
+      <div class="k-sim-btns">
+        <button type="button" id="simLift">그릇 들기</button>
+        <button type="button" id="simFlip">그릇 뒤집기</button>
+        <button type="button" id="simRack">건조대에 놓기</button>
+        <button type="button" id="simHelp">도와줘요 버튼</button>
+        <button type="button" id="simDrop">연결 끊기</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 키트 연결 ========== -->
+  <section id="kitConnect" class="k-screen hidden">
+    <div class="k-col">
+      <button type="button" class="k-link" id="kitConnectBack"><i class="ic" data-ic="back" aria-hidden="true"></i>뒤로</button>
+      <h1>키트를 연결해요</h1>
+      <p class="k-water"><i class="ic" data-ic="drop" aria-hidden="true"></i>키트는 물에 닿으면 안 돼요. 물 없이 연습해요.</p>
+      <ul class="k-rows" id="kitRows"></ul>
+      <div class="k-unsupported" id="kitUnsupported" role="alert" hidden>
+        <b>이 브라우저에서는 블루투스를 쓸 수 없어요.</b>
+        <p>컴퓨터의 크롬이나 엣지로 열어 주세요.</p>
+        <button type="button" class="k-btn" id="kitUnsupportedSim">키트 없이 미리 해 보기</button>
+      </div>
+      <div class="k-check" id="kitCheck" hidden>
+        <i class="k-check-dot" aria-hidden="true"></i>
+        <span id="kitCheckText" role="status">수세미로 그릇을 꾹 눌러 봐요</span>
+      </div>
+      <div class="k-check k-align-step" id="kitAlignStep" hidden>
+        <i class="k-check-dot" aria-hidden="true"></i>
+        <span id="kitAlignText" role="status">그릇의 세모가 화면 쪽을 보게 내려놓고 [맞췄어요]를 눌러요</span>
+        <button type="button" class="k-btn main" id="kitAlignBtn">맞췄어요</button>
+      </div>
+      <button type="button" class="primary" id="kitStartBtn" disabled>그릇과 수세미를 연결해요</button>
+      <p class="k-nokit" id="kitNoKit"><button type="button" class="k-textbtn" id="kitSimStart">키트가 아직 없어요. 마우스로 미리 해 보기</button></p>
+    </div>
+  </section>
+
+  <!-- ========== v7 난이도 고르기(키트 연결 다음) ========== -->
+  <section id="kitLevel" class="k-screen hidden">
+    <div class="k-col">
+      <button type="button" class="k-link" id="kitLevelBack"><i class="ic" data-ic="back" aria-hidden="true"></i>뒤로</button>
+      <h1>얼마나 해 볼까요?</h1>
+      <div class="k-options k-levels" id="kitLevels"></div>
+      <p class="k-level-note" id="kitLevelNote"></p>
+    </div>
+  </section>
+
+  <!-- ========== ① 어떻게 연습할까요 ========== -->
+  <section id="modeSelect" class="k-screen hidden">
+    <div class="k-col">
+      <div class="k-hello">
+        <span class="pic" data-pic="female"></span>
+        <p data-brand-name>같이 해요, 설거지</p>
+        <button type="button" class="k-link k-settings-btn" id="settingsBtn"><i class="ic" data-ic="gear" aria-hidden="true"></i>설정</button>
+      </div>
+      <div class="k-who" data-no-text>
+        <button type="button" class="k-who-btn" id="whoBtn"><i class="ic" id="whoIcon" data-ic="person" aria-hidden="true"></i><span id="whoAva"></span><b id="whoName"></b><span id="whoHint"></span></button>
+        <button type="button" class="k-who-btn" id="whoRecords"><i class="ic" data-ic="chart" aria-hidden="true"></i><span>학습 기록</span></button>
+      </div>
+      <h1>어떻게 연습할까요?</h1>
+      <div class="k-options" id="modeOptions" data-look="a">
+        <button type="button" class="k-option main" data-practice="kit">
+          <span class="k-opt-pic kit" aria-hidden="true"></span>
+          <i class="ic" data-ic="bowl" aria-hidden="true"></i>
+          <span class="k-opt-text"><strong>키트로 연습하기</strong><small>진짜 그릇과 수세미로 연습해요</small></span>
+          <i class="ic k-opt-chev" data-ic="chev" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="k-option" data-practice="virtual">
+          <span class="k-opt-pic sink" aria-hidden="true"></span>
+          <i class="ic" data-ic="monitor" aria-hidden="true"></i>
+          <span class="k-opt-text"><strong>화면으로 연습하기</strong><small>마우스나 카메라(내 손)로 화면 속 그릇을 닦아요</small></span>
+          <i class="ic k-opt-chev" data-ic="chev" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="k-option" data-practice="real" id="realOption" hidden>
+          <span class="k-opt-pic sink" aria-hidden="true"></span>
+          <i class="ic" data-ic="drop" aria-hidden="true"></i>
+          <span class="k-opt-text"><strong>실전 연습하기</strong><small>진짜 싱크대에서 연습해요</small></span>
+          <i class="ic k-opt-chev" data-ic="chev" aria-hidden="true"></i>
+        </button>
+      </div>
+      <p class="k-nokit intro-again" id="introAgainRow" hidden><button type="button" class="k-textbtn" id="introAgain">시작 이야기 다시 보기</button></p>
+    </div>
+  </section>
+
+  <!-- ========== v6 시작 이야기: 첫 화면 ========== -->
+  <section id="introStart" class="k-screen hidden">
+    <div class="k-col intro-gate">
+      <div class="k-hello">
+        <span class="pic" data-pic="female"></span>
+        <p data-brand-name>같이 해요, 자립</p>
+      </div>
+      <h1 id="introGateTitle">나의 자립 생활,<br>같이 시작해 볼까요?</h1>
+      <div class="intro-gate-pic" id="introGatePic" aria-hidden="true"></div>
+      <button type="button" class="primary" id="introGo">시작하기</button>
+      <p class="k-nokit"><button type="button" class="k-textbtn" id="introPass">바로 연습하기</button></p>
+      <p class="intro-gate-ver" id="introGateVer"></p>
+    </div>
+  </section>
+
+  <!-- ========== v6 시작 이야기: 단계 화면 ========== -->
+  <section id="intro" class="intro" hidden aria-label="시작 이야기">
+    <header class="intro-top">
+      <span class="intro-brand"><i class="ic brand-jarip" data-ic="home" aria-hidden="true"></i><i class="ic brand-dish" data-ic="bowl" aria-hidden="true"></i><span id="introVer" data-brand-name>같이 해요, 자립</span></span>
+      <ol class="intro-dots" id="introDots" aria-hidden="true"></ol>
+      <button type="button" class="intro-skip" id="introSkip">건너뛰기</button>
+    </header>
+    <div class="teacher intro-teacher" id="introTeacher" data-mood="talk">
+      <button class="avatar" type="button" title="눌러서 다시 듣기" aria-label="안내 다시 듣기"></button>
+      <div class="bubble" aria-live="polite"><p></p></div>
+    </div>
+    <main class="intro-main" id="introMain"></main>
+    <footer class="intro-foot">
+      <button type="button" class="ghost intro-prev" id="introPrev"><i class="ic" data-ic="back" aria-hidden="true"></i>이전</button>
+      <p class="intro-hint" id="introHint" aria-live="polite"></p>
+      <button type="button" class="primary intro-next" id="introNext"><span>다음</span><i class="ic" data-ic="chev" aria-hidden="true"></i></button>
+    </footer>
+  </section>
+
+  <!-- ========== 학습자 고르기 ========== -->
+  <section id="people" class="k-screen hidden" data-no-text>
+    <div class="k-col">
+      <button type="button" class="k-link" id="peopleBack"><i class="ic" data-ic="back" aria-hidden="true"></i>뒤로</button>
+      <h1>누가 연습해요?</h1>
+      <div class="k-people" id="peopleList"></div>
+      <!-- v8(12-15): 이름 확인 -->
+      <div class="k-person-confirm" id="peopleConfirm" hidden>
+        <span id="pcAva"></span>
+        <h1 id="pcName"></h1>
+        <div class="k-pc-btns">
+          <button type="button" class="primary big" id="pcYes">네, 저예요</button>
+          <button type="button" class="ghost big" id="pcNo">아니에요</button>
+        </div>
+        <button type="button" class="k-link" id="pcAgain"><i class="ic" data-ic="sound" aria-hidden="true"></i>다시 듣기</button>
+      </div>
+      <form class="k-person-first" data-person-add autocomplete="off" hidden>
+        <input name="name" maxlength="12" placeholder="이름을 적어요" aria-label="새 학습자 이름">
+        <p class="k-person-msg" role="status"></p>
+        <button type="submit" class="primary">추가하기</button>
+      </form>
+      <button type="button" class="k-person-none" id="peopleNone"><u>이름 없이 하기</u><span>'이름 없이'로 기록해요</span></button>
+    </div>
+  </section>
+
+  <!-- ========== 학습 기록 ========== -->
+  <section id="records" class="k-screen k-set-screen hidden" data-no-text>
+    <div class="k-col k-set">
+      <header class="k-set-head">
+        <button type="button" class="k-link" id="recordsBack"><i class="ic" data-ic="back" aria-hidden="true"></i>뒤로</button>
+        <h1>학습 기록</h1>
+        <div class="k-rec-filters">
+          <select id="recWho" class="k-dev-input k-dev-select" aria-label="학습자"></select>
+          <select id="recGroup" class="k-dev-input k-dev-select" aria-label="연습 종류"></select>
+        </div>
+      </header>
+      <div class="k-set-main k-rec" id="recBody" tabindex="-1"></div>
+    </div>
+  </section>
+
+  <!-- ========== 첫 화면의 설정 ========== -->
+  <section id="appSettings" class="k-screen k-set-screen hidden">
+    <div class="k-col k-set">
+      <header class="k-set-head">
+        <button type="button" class="k-link" id="settingsBack"><i class="ic" data-ic="back" aria-hidden="true"></i>뒤로</button>
+        <h1>설정</h1>
+        <span class="k-set-who" id="setWho" data-no-text></span>
+        <span class="k-saved" role="status">바꾸면 바로 저장돼요</span>
+      </header>
+      <div class="k-set-body">
+        <aside class="k-set-side">
+          <nav class="k-set-nav" id="settingsTabs" role="tablist" aria-label="설정 종류" aria-orientation="vertical">
+            <button type="button" role="tab" data-tab="practice" aria-selected="true"><b>연습</b><small>난이도 · 순서 · 소리</small></button>
+            <button type="button" role="tab" data-tab="face" aria-selected="false"><b>선생님</b><small>얼굴 · 속도 · 목소리</small></button>
+            <button type="button" role="tab" data-tab="look" aria-selected="false"><b>화면 꾸미기</b><small>진행 표시 · 글꼴 · 글씨 · 색</small></button>
+            <button type="button" role="tab" data-tab="button" aria-selected="false"><b>연습 버튼</b><small>처음 화면 버튼 모양</small></button>
+            <button type="button" role="tab" data-tab="person" aria-selected="false"><b>학습자</b><small>이름 · 사람별 설정 · 기록</small></button>
+          </nav>
+          <button type="button" class="k-set-devbtn" id="devBtn"><b>개발자 설정</b><small>그릇 보정 · 난이도 구성 · 문장</small></button>
+        </aside>
+        <div class="k-set-main">
+          <section class="k-set-page" data-panel="practice" aria-label="연습">
+            <h2 class="k-set-h">난이도</h2>
+            <p class="k-set-note">키트로 연습할 때 먼저 고를 난이도예요. 난이도마다 하는 단계는 개발자 설정 &gt; 난이도 구성에서 바꿔요.</p>
+            <div class="k-options k-levels" id="levelPick"></div>
+            <button type="button" role="switch" class="k-switch-row" id="levelScreenSwitch" aria-checked="true">
+              <span class="k-switch-text"><b>키트를 연결한 뒤 학습자가 난이도를 골라요</b><small id="levelScreenNote"></small></span>
+              <i class="k-switch" aria-hidden="true"></i>
+            </button>
+            <h2 class="k-set-h">닦기 · 헹구기 순서</h2>
+            <p class="k-set-note">키트로 연습할 때 안쪽 · 바깥쪽을 닦고 헹구는 순서예요. '순서 상관없이'를 고르면 그릇을 뒤집을 때마다 오른쪽 위 진행 표시가 그 면으로 바뀌어요.</p>
+            <div class="k-fonts" id="wipeOrderOptions"></div>
+            <h2 class="k-set-h">도와줘요 버튼</h2>
+            <p class="k-set-note">같은 단계에서 몇 번째 눌렀을 때 선생님을 부를지 정해요. 안내가 나오는 동안 또 눌러도 세요.</p>
+            <div class="k-fonts" id="helpCallOptions"></div>
+            <h2 class="k-set-h">연습 소리</h2>
+            <p class="k-set-note">연습하는 동안 나는 소리예요. 선생님이 말할 때는 저절로 작아져요.</p>
+            <div class="k-sounds" id="soundOptions"></div>
+            <h2 class="k-set-h">시작 이야기</h2>
+            <p class="k-set-note">연습을 시작하기 전에 보여 줄 이야기예요.</p>
+            <div class="intro-versions" id="introOptions"></div>
+          </section>
+          <section class="k-set-page" data-panel="face" aria-label="선생님" hidden>
+            <h2 class="k-set-h">선생님 얼굴</h2>
+            <div class="k-faces" id="faceOptions"></div>
+            <h2 class="k-set-h">말하기 속도</h2>
+            <p class="k-set-note">바를 움직이다 멈추면 그 빠르기로 들려줘요. 모든 안내 말에 똑같이 적용돼요.</p>
+            <div class="k-rate">
+              <p class="k-rate-val" id="voiceRateVal" aria-live="polite"></p>
+              <div class="k-rate-bar"><span aria-hidden="true">느리게</span><input type="range" id="voiceRate" min="0.5" max="1.5" step="0.05" aria-label="말하기 속도"><span aria-hidden="true">빠르게</span></div>
+              <div class="k-rate-btns">
+                <select id="voiceRateText" class="k-dev-input k-dev-select" aria-label="들어 볼 문장">
+                  <option>안쪽을 문질러요.</option>
+                  <option>1단계, 그릇 안쪽 닦기</option>
+                  <option>세모, 동그라미 남았어요. 거기를 문질러요.</option>
+                  <option>선생님을 불렀어요. 잠깐 기다려요.</option>
+                </select>
+                <button type="button" class="k-btn main" id="voiceRateTry">들어 보기</button>
+                <button type="button" class="k-btn" id="voiceRateReset">보통으로</button>
+              </div>
+            </div>
+            <h2 class="k-set-h">목소리</h2>
+            <p class="k-set-note">이 컴퓨터(브라우저)에 있는 한국어 목소리 중에서 골라요.</p>
+            <div class="k-dev-list k-set-list" id="voiceOptions"></div>
+          </section>
+          <section class="k-set-page" data-panel="look" aria-label="화면 꾸미기" hidden>
+            <h2 class="k-set-h">진행 정도 표시</h2>
+            <p class="k-set-note">키트로 연습할 때 그릇 여덟 곳을 얼마나 했는지 보여 주는 모양이에요. 화면 오른쪽 표와 그릇 위 문양에 같이 나와요.</p>
+            <div class="k-faces" id="gaugeOptions"></div>
+            <h2 class="k-set-h">문양 크기</h2>
+            <p class="k-set-note">키트로 연습할 때 나오는 세모 · 동그라미 · 네모 · 십자의 크기예요.</p>
+            <div class="k-fonts" id="markOptions"></div>
+            <h2 class="k-set-h">퍼센트 글씨 크기</h2>
+            <p class="k-set-note">'안내 글씨와 같게'는 선생님 말풍선 글씨와 같은 크기예요. 아래 '글씨 크기'를 바꾸면 같이 바뀌어요.</p>
+            <div class="k-fonts" id="pctOptions"></div>
+            <h2 class="k-set-h">글꼴</h2>
+            <div class="k-fonts" id="fontOptions"></div>
+            <h2 class="k-set-h">글씨 크기</h2>
+            <div class="k-fonts" id="sizeOptions"></div>
+            <h2 class="k-set-h">아이콘</h2>
+            <div class="k-faces" id="iconOptions"></div>
+            <h2 class="k-set-h">색상</h2>
+            <div class="k-fonts" id="colorOptions"></div>
+            <h2 class="k-set-h">수세미 색</h2>
+            <p class="k-set-note">연습 화면에 그리는 수세미 색이에요. 수도꼭지 카메라는 흑백이라 이 색과 상관없이 모양으로 찾아요.</p>
+            <div class="k-fonts" id="spongeOptions"></div>
+          </section>
+          <section class="k-set-page" data-panel="button" aria-label="연습 버튼" hidden>
+            <h2 class="k-set-h">연습 버튼</h2>
+            <p class="k-set-note">처음 화면에서 연습을 고르는 버튼의 모양이에요.</p>
+            <div class="k-faces" id="buttonOptions"></div>
+          </section>
+          <section class="k-set-page" data-panel="person" aria-label="학습자" data-no-text hidden>
+            <h2 class="k-set-h">학습자 이름</h2>
+            <p class="k-set-note">학습자를 고르면 그 사람의 설정으로 바뀌고, 연습이 끝날 때마다 그 사람의 기록으로 남아요. 새로 추가한 사람은 지금 설정 그대로 시작해요. 이름을 누르면 바꿀 수 있어요.</p>
+            <p class="k-set-note cloud-only">이 반의 학습자 명단은 <b>선생님 화면 › 학습자 명단</b>에서 만들어요. 여기서는 고르기와 기록 보기만 돼요.</p>
+            <div class="k-person-rows" id="personRows"></div>
+            <form class="k-person-add" data-person-add autocomplete="off">
+              <input class="k-dev-input" name="name" maxlength="12" placeholder="새 학습자 이름" aria-label="새 학습자 이름">
+              <button type="submit" class="k-btn">추가</button>
+              <p class="k-person-msg" role="status"></p>
+            </form>
+            <h2 class="k-set-h">사람마다 따로 저장되는 설정</h2>
+            <ul class="k-person-what">
+              <li><b>사람마다</b><span>난이도 · 닦기와 헹구기 순서 · 도와줘요 횟수 · 연습 소리 · 선생님 얼굴과 목소리 · 말하기 속도 · 화면 꾸미기 · 연습 버튼 모양</span></li>
+              <li><b>모두 같이</b><span>시작 이야기 · 개발자 설정(그릇 보정, 난이도 구성, 시간 기준, 문장)</span></li>
+            </ul>
+            <p class="k-set-note">이름과 기록은 이 컴퓨터에만 저장돼요. 앱 폴더를 다른 사람에게 줄 때는 <b>app-settings.json</b> 파일과 <b>learner-records</b> 폴더를 빼고 주세요.</p>
+          </section>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 개발자 설정(제작팀용) ========== -->
+  <section id="devSettings" class="k-screen k-set-screen hidden" data-no-text>
+    <div class="k-col k-set">
+      <header class="k-set-head">
+        <button type="button" class="k-link" id="devBack"><i class="ic" data-ic="back" aria-hidden="true"></i>설정으로</button>
+        <h1>개발자 설정</h1>
+        <span class="k-saved" role="status">바꾸면 바로 저장돼요</span>
+      </header>
+      <div class="k-set-body">
+        <aside class="k-set-side">
+          <nav class="k-set-nav" id="devTabs" role="tablist" aria-label="개발자 설정 종류" aria-orientation="vertical">
+            <p class="k-set-navh" aria-hidden="true">키트 준비</p>
+            <button type="button" role="tab" data-tab="bowlcal" aria-selected="true"><b>그릇 보정</b><small>기울기 · 방향</small></button>
+            <button type="button" role="tab" data-tab="symbol" aria-selected="false"><b>그릇 문양</b><small>닦는 자리마다 문양</small></button>
+            <button type="button" role="tab" data-tab="cam" aria-selected="false"><b>수도꼭지 카메라</b><small>문양 크기 · 수세미 찾기</small></button>
+            <button type="button" role="tab" data-tab="signal" aria-selected="false"><b>신호 점검</b><small>센서 값 보기</small></button>
+            <p class="k-set-navh" aria-hidden="true">연습 규칙</p>
+            <button type="button" role="tab" data-tab="level" aria-selected="false"><b>난이도 구성</b><small>난이도마다 하는 단계</small></button>
+            <button type="button" role="tab" data-tab="time" aria-selected="false"><b>시간 기준</b><small>넘어가는 기준</small></button>
+            <p class="k-set-navh" aria-hidden="true">말</p>
+            <button type="button" role="tab" data-tab="sentence" aria-selected="false"><b>문장 고치기</b><small>안내 문장</small></button>
+            <button type="button" role="tab" data-tab="word" aria-selected="false"><b>단어 바꾸기</b><small>앱 전체 단어</small></button>
+          </nav>
+        </aside>
+        <div class="k-set-main">
+          <div data-dev-panel="bowlcal" class="k-dev-panel">
+            <h2 class="k-set-h">그릇 보정</h2>
+            <p class="k-set-note">처음 한 번 맞춰 두면 연습 화면의 그릇이 실제 그릇처럼 기울어요. 위에서부터 하나씩 하면 끝난 단계에 ✓가 붙고 다음 단계가 열려요. 저장은 이 컴퓨터(브라우저)에 돼요.</p>
+            <div class="k-cal-grid k-cal-two">
+              <ol class="k-cal-list" id="calSteps">
+                <li data-cal="connect">
+                  <button type="button" class="k-cal-head"><i class="k-cal-mark" aria-hidden="true"></i><b>그릇 키트 연결</b><small data-cal-state></small></button>
+                  <div class="k-cal-body"><p id="calKit" aria-live="polite"></p><div><button type="button" class="k-btn" id="calConnect">그릇 키트 연결</button></div></div>
+                </li>
+                <li data-cal="level">
+                  <button type="button" class="k-cal-head"><i class="k-cal-mark" aria-hidden="true"></i><b>정지 기준 잡기</b><small data-cal-state></small></button>
+                  <div class="k-cal-body"><p>그릇 <b>안쪽이 위</b>로 오게 평평한 곳에 두고 손을 떼요. 버튼을 누르면 1초 동안 재요.</p><div><button type="button" class="k-btn" id="calLevel">정지 기준 잡기</button></div></div>
+                </li>
+                <li data-cal="top">
+                  <button type="button" class="k-cal-head"><i class="k-cal-mark" aria-hidden="true"></i><b>화면 위쪽 문양 고르기</b><small data-cal-state></small></button>
+                  <div class="k-cal-body"><p>연습 화면에서 위쪽에 둘 문양을 골라요.</p><select id="calTop" class="k-dev-input k-dev-select" aria-label="화면 위쪽에 둘 문양"></select></div>
+                </li>
+                <li data-cal="dir">
+                  <button type="button" class="k-cal-head"><i class="k-cal-mark" aria-hidden="true"></i><b>방향 잡기</b><small data-cal-state></small></button>
+                  <div class="k-cal-body"><p>고른 문양 쪽을 손으로 들어 올려 그릇을 살짝(20도쯤) 기울인 채 멈춰요.</p><div><button type="button" class="k-btn" id="calDir">방향 잡기</button></div></div>
+                </li>
+                <li data-cal="spin">
+                  <button type="button" class="k-cal-head"><i class="k-cal-mark" aria-hidden="true"></i><b>돌림 방향 잡기</b><small data-cal-state></small></button>
+                  <div class="k-cal-body"><p>안쪽이 위인 채로 위쪽 문양을 화면 쪽에 두고 버튼을 누른 뒤, <b>위에서 볼 때 시계 방향으로 한 바퀴</b> 돌려 그 문양이 다시 화면 쪽에 오면 멈춰요.</p><div><button type="button" class="k-btn" id="calSpin">돌림 방향 잡기</button></div></div>
+                </li>
+                <li data-cal="view">
+                  <button type="button" class="k-cal-head"><i class="k-cal-mark" aria-hidden="true"></i><b>화면 그릇 확인</b><small data-cal-state></small></button>
+                  <div class="k-cal-body"><p>그릇을 이리저리 기울여 오른쪽 그림이 같은 쪽으로 기우는지 봐요.</p>
+                    <label class="k-cal-check"><input type="checkbox" id="calMirror"> 화면 그릇이 좌우 반대로 기울면 켜요</label>
+                    <label class="k-cal-check"><input type="checkbox" id="cal3d"> 화면 그릇을 3D로 보기(느리면 꺼요)</label></div>
+                </li>
+              </ol>
+              <div class="k-cal-side">
+                <canvas id="calBowl" class="k-cal-canvas" width="260" height="260" aria-label="그릇 기울기 미리 보기"></canvas>
+                <p class="k-cal-read" id="calPoseText" aria-live="polite"></p>
+              </div>
+            </div>
+          </div>
+          <div data-dev-panel="symbol" class="k-dev-panel" hidden>
+            <h2 class="k-set-h">그릇 문양</h2>
+            <p class="k-set-note">그릇 키트의 닦는 자리(리드)마다 붙은 문양이에요. 연습 화면의 그릇에 같은 문양이 보이고, 수도꼭지 카메라는 이 문양으로 물에 닿은 자리를 알아요. '자동'은 하드웨어팀 보정값으로 정한 값이에요.</p>
+            <div class="k-dev-list k-set-list" id="devSymbols"></div>
+          </div>
+          <div data-dev-panel="cam" class="k-dev-panel" hidden>
+            <h2 class="k-set-h">수도꼭지 카메라</h2>
+            <h3 class="k-set-h3">물 아래로 볼 문양 크기</h3>
+            <p class="k-set-note">그릇이 물에 닿는다고 볼 만큼 카메라에 가까이 대고 [지금 크기로 정하기]를 눌러요. 초록 테두리 문양이 하나라도 있으면 그릇이 물 아래에 있는 것으로 봐요(정한 크기의 절반부터). </p>
+            <div class="k-cal-grid">
+              <canvas id="calCam" class="k-cal-canvas wide" width="384" height="240" tabindex="0" aria-label="수도꼭지 카메라 화면. 누른 곳이 물줄기 자리가 돼요. 화살표 키로도 옮겨요"></canvas>
+              <div class="k-cal-side">
+                <div><button type="button" class="k-btn" id="calCamBtn">카메라 켜기</button></div>
+                <label class="k-cal-range">문양 크기 <input type="range" id="calNear" min="3" max="60" step="1"> <b id="calNearVal"></b></label>
+                <div><button type="button" class="k-btn main" id="calNearSet">지금 크기로 정하기</button></div>
+                <p class="k-cal-read" id="calCamText" aria-live="polite"></p>
+              </div>
+            </div>
+            <h3 class="k-set-h3" data-at="#calCam">물줄기 자리</h3>
+            <p class="k-set-note"><b>물은 틀지 않아요.</b> 손가락 끝을 수도꼭지 바로 아래에 대고, <b>위 카메라 화면에서 손가락 끝이 보이는 곳을 눌러요</b>(파란 점 = 물줄기 자리). 물이 떨어지는 자리와 그릇을 기울인 방향을 합쳐 어느 쪽이 헹궈지는지 정해요. 자리를 정해야 물이 그릇 밖으로 떨어지는 것도 알 수 있어요.</p>
+            <p class="k-cal-read" id="calStreamText" aria-live="polite"></p>
+            <p><button type="button" class="k-btn" id="calStreamReset">화면 가운데로 되돌리기</button></p>
+            <h3 class="k-set-h3">수세미 찾기</h3>
+            <p class="k-set-note" id="calSponge"></p>
+            <p class="k-set-note">수세미가 위 카메라 화면의 <b>파란 점선 안</b>에 있을 때만 물줄기 아래로 봐요(초록 상자 = 물줄기 아래, 노란 상자 = 보이지만 아님).</p>
+            <label class="k-cal-range">가운데 영역 <input type="range" id="calZone" min="20" max="100" step="5"> <b id="calZoneVal"></b></label>
+            <p class="k-cal-read" id="calSpongeLive" aria-live="polite"></p>
+            <p><a class="k-btn" href="train.html" target="_blank" rel="noopener">카메라 학습 도구 열기</a></p>
+          </div>
+          <div data-dev-panel="signal" class="k-dev-panel" hidden>
+            <h2 class="k-set-h">신호 점검</h2>
+            <p class="k-set-note">키트를 연결하면 센서 값이 바로바로 바뀌어요. 키트가 이상할 때 하드웨어팀이 봐요. 연결은 [그릇 보정]의 첫 단계에서 해요.</p>
+            <div class="k-dev-signal" id="kitDev">
+              <p id="devRate">연결되지 않았어요.</p>
+              <div class="k-dev-reeds" id="devReeds"></div>
+              <p>누르는 힘 <b id="devFsrRaw">0</b> · 기준 <b id="devFsrVal">1500</b> <small>(예전 키트의 수세미 센서)</small></p>
+              <input type="range" id="devFsr" min="200" max="3800" step="50" aria-label="누름 기준값">
+              <p id="devImu"></p>
+              <p id="devMarker"></p>
+              <p><a class="k-dev-link" href="markers.html" target="_blank" rel="noopener">마커 인쇄하기</a></p>
+            </div>
+          </div>
+          <div data-dev-panel="level" class="k-dev-panel" hidden>
+            <h2 class="k-set-h">난이도 구성</h2>
+            <p class="k-set-note">위에서 난이도마다 이름과 기준값을, 아래 표에서 난이도마다 하는 단계를 정해요. 바꾸면 바로 적용돼요.</p>
+            <div id="devLevels"></div>
+          </div>
+          <div data-dev-panel="time" class="k-dev-panel" hidden>
+            <h2 class="k-set-h">시간 기준</h2>
+            <p class="k-set-note">연습에서 다음으로 넘어가는 기준이에요. 바꾸면 바로 적용돼요.</p>
+            <div class="k-dev-list k-set-list" id="devTimes"></div>
+          </div>
+          <div data-dev-panel="sentence" class="k-dev-panel" hidden>
+            <h2 class="k-set-h">문장 고치기</h2>
+            <input type="search" id="devSearch" class="k-dev-input" placeholder="찾을 문장을 입력해요" aria-label="문장 찾기">
+            <div class="k-dev-list k-set-list" id="devSentences"></div>
+          </div>
+          <div data-dev-panel="word" class="k-dev-panel" hidden>
+            <h2 class="k-set-h">단어 바꾸기</h2>
+            <p class="k-set-note">앱 전체에서 왼쪽 말을 오른쪽 말로 바꿔요.</p>
+            <div class="k-dev-list k-set-list" id="devWords"></div>
+            <div><button type="button" class="k-btn" id="devAddWord">단어 추가</button></div>
+          </div>
+          <div class="k-set-foot"><button type="button" class="k-link k-dev-reset" id="devReset">이 화면 되돌리기</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== ② 선생님 고르기 ========== -->
+  <section id="start" class="k-screen hidden">
+    <div class="k-col">
+      <button type="button" class="k-link" id="reselectBtn"><i class="ic" data-ic="back" aria-hidden="true"></i>뒤로</button>
+      <h1>선생님을 골라요</h1>
+      <div class="choices k-teachers" id="teacherChoices">
+        <button type="button" class="choice selected" data-teacher="female"><span class="pic" data-pic="female"></span><span>여자 선생님</span></button>
+        <button type="button" class="choice" data-teacher="male"><span class="pic" data-pic="male"></span><span>남자 선생님</span></button>
+      </div>
+      <!-- v8(12-16): 화면으로 연습할 때 닦는 방법(v3처럼 카메라 손 인식도) -->
+      <div class="input-pick virtual-only" hidden>
+        <h2>어떻게 닦을까요?</h2>
+        <div class="seg k-input-seg" data-name="input" role="group" aria-label="닦는 방법">
+          <button type="button" class="on" data-value="touch"><b>마우스 · 터치로 하기</b><small>화면을 눌러서 닦아요</small></button>
+          <button type="button" data-value="camera"><b>카메라로 하기</b><small>카메라가 내 손을 알아봐요</small></button>
+        </div>
+        <p class="input-note" id="inputNote" role="status"></p>
+      </div>
+      <button type="button" class="primary" id="startBtn">연습 시작하기</button>
+      <details class="settings k-settings">
+        <summary>선생님용 설정</summary>
+        <div class="row not-kit">
+          <span>그릇 수</span>
+          <div class="seg" data-name="dishCount">
+            <button type="button" class="on" data-value="1">1개</button>
+            <button type="button" data-value="2">2개</button>
+            <button type="button" data-value="3">3개</button>
+          </div>
+        </div>
+        <div class="row not-real">
+          <span>안내 속도</span>
+          <div class="seg" data-name="speed">
+            <button type="button" data-value="slow">천천히</button>
+            <button type="button" class="on" data-value="normal">보통</button>
+            <button type="button" data-value="fast">빠르게</button>
+          </div>
+        </div>
+        <div class="row real-only">
+          <span>안내 방법</span>
+          <div class="seg" data-name="guide">
+            <button type="button" class="on" data-value="both">둘 다</button>
+            <button type="button" data-value="picture">그림</button>
+            <button type="button" data-value="voice">음성</button>
+          </div>
+        </div>
+        <div class="row real-only">
+          <span>그림 종류</span>
+          <div class="seg" data-name="picStyle">
+            <button type="button" class="on" data-value="illust">일러스트</button>
+            <button type="button" data-value="photo">사진</button>
+          </div>
+        </div>
+        <p class="teacher-link" id="teacherLink">선생님 화면 연결을 확인하고 있어요</p>
+      </details>
+      <p class="status" id="startStatus" role="status"></p>
+    </div>
+  </section>
+
+  <!-- 그만할지 묻기 -->
+  <!-- v8(12-15 2차): 연습 화면 오른쪽 아래 학습자 카메라(선생님 화면에도 보내요) -->
+  <div class="cam-pip" id="camPip" hidden><canvas width="256" height="160"></canvas><span class="cam-pip-label">카메라 · 선생님이 봐요</span><span class="cam-pip-state"></span></div>
+
+  <section id="leaveAsk" class="overlay hidden">
+    <div class="card ask-leave" role="dialog" aria-modal="true" aria-labelledby="leaveTitle">
+      <h1 id="leaveTitle">연습을 그만할까요?</h1>
+      <p class="lead">처음 화면으로 가요. 언제든 다시 할 수 있어요.</p>
+      <div class="buttons">
+        <button type="button" class="primary" id="stayBtn">계속 연습하기</button>
+        <button type="button" class="ghost" id="leaveBtn">그만하기</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ③ 끝: 결과 -->
+  <section id="summary" class="k-screen hidden">
+    <div class="k-col summary-card">
+      <h1>잘했어요!</h1>
+      <p class="sum-sub"><span id="sumWhat"></span></p>
+      <div id="introNote" hidden></div>
+      <p class="sum-trend" id="sumTrend" data-no-text hidden></p>
+      <ul id="summaryList"></ul>
+      <div class="check-log" id="checkLog" hidden>
+        <h2>그릇 확인 기록</h2>
+        <ul id="checkLogList"></ul>
+      </div>
+      <ul class="sum-stats" id="sumStats"></ul>
+      <div class="buttons">
+        <button type="button" class="primary" id="againBtn"><i class="ic" data-ic="again" aria-hidden="true"></i>다시 연습하기</button>
+        <button type="button" class="ghost" id="homeBtn"><i class="ic" data-ic="home" aria-hidden="true"></i>처음으로</button>
+        <button type="button" class="ghost" id="saveLogBtn">기록 저장</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+  <video id="video" playsinline muted></video>
+  <script src="js/embedded-data.js"></script>
+  <script src="js/camlearn.js"></script>
+  <script src="js/dishcheck.js"></script>
+  <script src="js/handtasks.js"></script>
+  <!-- v8 클라우드: 같은 와이파이가 아니어도 선생님 화면과 연결(Supabase) -->
+  <script src="vendor/supabase/supabase.js"></script>
+  <script src="js/cloud-config.js"></script>
+  <script src="js/cloud.js"></script>
+  <script src="js/app.bundle.js"></script>
+</body>
+</html>

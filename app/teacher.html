@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>선생님 화면 · 같이 해요, 설거지</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="teacher.css">
+</head>
+<body>
+  <!-- v8(12-15): 선생님 화면 새 구성 — 학습자별 탭 · [지금 연습 | 기록 보기] · 스크롤 없이 한 화면(기록 칸만 스크롤) -->
+  <header class="top">
+    <h1>선생님 화면</h1>
+    <nav class="tabs" id="tabs" aria-label="학습자"></nav>
+    <div class="seg" id="viewSeg" role="group" aria-label="보기" hidden>
+      <button type="button" data-view="live" aria-pressed="true">지금 연습</button>
+      <button type="button" data-view="rec" aria-pressed="false">기록 보기</button>
+    </div>
+    <div class="chips">
+      <!-- v8 클라우드: 반 링크로 연 경우 -->
+      <button type="button" class="btn small cloud-only" id="peopleBtn" hidden>학습자 명단</button>
+      <button type="button" class="btn small cloud-only" id="linkBtn" hidden>링크</button>
+      <span class="chip" id="conn" data-state="off">연결 전</span>
+      <span class="chip" id="camChip" data-state="off" hidden></span>
+    </div>
+  </header>
+
+  <!-- v8 클라우드: 같은 와이파이가 아니어도 연결 — 반(링크) 만들기 -->
+  <section class="card connect" id="roomBox" hidden>
+    <h2>반 열기</h2>
+    <p>같은 와이파이가 아니어도, 반 링크를 가진 학습자 노트북과 선생님 화면이 인터넷으로 연결돼요.</p>
+    <button type="button" class="btn dark" id="newRoom">새 반 만들기</button>
+    <form id="roomForm">
+      <input id="roomInput" autocomplete="off" placeholder="받은 선생님 링크 붙여 넣기" aria-label="선생님 링크 또는 반 열쇠" style="width:100%;letter-spacing:0;font-size:15px;text-align:left">
+      <button type="submit" class="btn">열기</button>
+    </form>
+    <p class="msg" id="roomMsg" role="status"></p>
+  </section>
+
+  <section class="card connect" id="connect">
+    <h2>학습자 노트북과 연결하기</h2>
+    <p>학습자 화면의 설정 화면(또는 실행 창)에 나온 <b>연결 번호 4자리</b>를 넣어 주세요.</p>
+    <form id="connectForm">
+      <input id="codeInput" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="0000" aria-label="연결 번호">
+      <button type="submit" class="btn dark">연결</button>
+    </form>
+    <p class="msg" id="connectMsg" role="status"></p>
+  </section>
+
+  <!-- ===== 지금 연습 ===== -->
+  <main class="live" id="live" hidden>
+    <div class="col left">
+      <figure class="view screen" id="screenView">
+        <figcaption>학습자 화면</figcaption>
+        <img id="screenImg" alt="학습자 화면" hidden>
+        <p class="empty" id="screenEmpty">학습자 화면을 기다리는 중</p>
+        <p class="say-line" id="sayLine" hidden></p>
+        <button type="button" class="zoom" data-zoom="screenView" aria-label="학습자 화면 크게 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+      </figure>
+      <figure class="view camera" id="cameraView">
+        <figcaption id="camCap">학습자 카메라</figcaption>
+        <img id="cameraImg" alt="학습자 카메라" hidden>
+        <p class="empty" id="cameraEmpty">카메라가 꺼져 있어요</p>
+        <span class="cam-state" id="camState" hidden></span>
+        <button type="button" class="zoom" data-zoom="cameraView" aria-label="카메라 크게 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+      </figure>
+      <section class="card now" aria-label="지금">
+        <div class="now-head">
+          <span class="ava" id="nowAva" data-c="-1">?</span>
+          <div class="now-text">
+            <b><span id="stepLabel">학습자가 시작하기를 기다리고 있어요</span> <span class="time" id="elapsed"></span></b>
+            <span class="sub" id="nowSub"></span>
+          </div>
+          <button type="button" class="btn small" id="switchBtn">학습자 바꾸기</button>
+        </div>
+        <div class="counts">
+          <span>도와줘요 <b id="nHint">0</b></span>
+          <span class="call">선생님 호출 <b id="nHelp">0</b></span>
+          <span>건너뜀 <b id="nSkip">0</b></span>
+        </div>
+        <div class="switch" id="switchBox" hidden>
+          <span>누가 연습해요? 고르면 학습자 노트북에 바로 바뀌어요(연습 중이 아닐 때만).</span>
+          <div class="switch-list" id="switchList"></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col right">
+      <section class="card stages-card" aria-label="단계">
+        <ol class="stages" id="stages"></ol>
+        <div class="bar"><i id="progress"></i></div>
+        <p class="confirm-info" id="confirmInfo" hidden></p>
+      </section>
+
+      <section class="card help" id="helpCard" aria-label="원격으로 돕기">
+        <div class="help-head">
+          <h2>원격으로 돕기</h2>
+          <span class="alert" id="alert" role="alert" hidden></span>
+        </div>
+        <div class="row">
+          <button type="button" class="btn yellow" id="skipBtn">이 단계 건너뛰기</button>
+          <button type="button" class="btn go" id="goBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>지금 갈게요</button>
+          <button type="button" class="btn" id="confirmBtn" hidden>'다 했어요' 대신 다음으로</button>
+        </div>
+        <span class="label">자주 쓰는 문구 · 누르면 학습자 화면의 선생님이 말해요</span>
+        <div class="phrases" id="phrases"></div>
+        <form class="say-form" id="sayForm">
+          <input id="sayInput" maxlength="80" placeholder="직접 쓰기 (예: 거품을 더 헹궈요)" aria-label="학습자 화면에 전할 말">
+          <button type="submit" class="btn outline">보내기</button>
+          <button type="button" class="btn soft" id="savePhrase"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>자주 쓰는 문구로 저장</button>
+        </form>
+        <p class="msg" id="cmdMsg" role="status"></p>
+      </section>
+
+      <section class="card log" aria-label="기록">
+        <div class="log-head">
+          <h2>기록</h2>
+          <span class="sub" id="logNote">최신이 위 · 연습이 끝나도 남아요</span>
+          <label><input type="checkbox" id="showSay"> 안내 말도 보기</label>
+        </div>
+        <ol class="events" id="events"></ol>
+      </section>
+    </div>
+    <div class="veil" id="veil" hidden></div>
+  </main>
+
+  <!-- ===== 기록 보기 ===== -->
+  <main class="records" id="records" hidden>
+    <section class="live-strip" id="liveStrip" hidden>
+      <span class="dot-live"></span><b id="liveStripWho"></b>
+      <span class="sub" id="liveStripWhat"></span>
+      <button type="button" class="btn small" id="toLive">지금 연습 화면으로</button>
+    </section>
+    <div class="rec-grid">
+      <div class="col left">
+        <section class="card person">
+          <div class="person-head">
+            <span class="ava big" id="recAva" data-c="-1"></span>
+            <div>
+              <h2 id="recName"></h2>
+              <span class="sub" id="recSince"></span>
+            </div>
+          </div>
+          <div class="memo-head">
+            <h3>메모</h3>
+            <span class="sub">직접 적는 메모예요. 연습 기록과 따로 남아요</span>
+          </div>
+          <form class="memo-form" id="memoForm">
+            <textarea id="memoInput" rows="2" maxlength="300" placeholder="중요한 내용을 적어요 (예: 수세미를 쥘 때 힘이 약해요)" aria-label="새 메모"></textarea>
+            <button type="submit" class="btn dark">메모 저장</button>
+          </form>
+          <p class="msg" id="memoMsg" role="status"></p>
+          <ul class="memos" id="memos"></ul>
+          <button type="button" class="link" id="archToggle" hidden></button>
+          <ul class="memos arch" id="archMemos" hidden></ul>
+        </section>
+        <section class="card compare">
+          <div class="kind-row">
+            <span class="label">연습 종류</span>
+            <div class="chips-row" id="kindFilter" role="radiogroup" aria-label="연습 종류"></div>
+          </div>
+          <div class="cmp-row">
+            <label for="cmpSel" class="label">견주기</label>
+            <select id="cmpSel"></select>
+            <span class="sub">같은 연습끼리만 견줘요</span>
+          </div>
+          <table class="cmp" id="cmpTable"></table>
+        </section>
+      </div>
+      <div class="col right">
+        <section class="card trend">
+          <div class="trend-head">
+            <button type="button" class="fold" id="trendFold" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span id="trendTitle">회차별 변화</span></button>
+            <span class="legend" id="trendLegend"><span><i class="ln"></i>걸린 시간 (왼쪽 눈금)</span><span><i class="br"></i>도와줘요 횟수 (오른쪽 눈금)</span></span>
+            <span class="sub" id="trendClosed" hidden></span>
+          </div>
+          <div class="trend-box" id="trendBox"></div>
+        </section>
+        <section class="card runs">
+          <div class="runs-head">
+            <h2>모든 회차</h2>
+            <span class="sub">최근이 위 · 누르면 그 회차의 기록이 펼쳐져요</span>
+          </div>
+          <div class="runs-scroll">
+            <table class="runs-table">
+              <thead><tr><th>날짜</th><th>연습</th><th>단계</th><th>결과</th><th>걸린 시간</th><th>스스로</th><th>도와줘요</th><th>호출</th></tr></thead>
+              <tbody id="runsBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- v8 클라우드: 학습자 명단(선생님이 만들고, 학습자는 시작할 때 고른다) -->
+  <div class="dlg" id="peopleDlg" hidden role="dialog" aria-modal="true" aria-labelledby="pdTitle">
+    <section class="card dlg-card">
+      <div class="dlg-head"><h2 id="pdTitle">학습자 명단</h2><button type="button" class="btn small" data-close>닫기</button></div>
+      <p class="sub">여기서 만든 이름이 학습자 노트북의 '누가 연습해요?'에 나와요. 동그라미를 누르면 색이 바뀌어요. 실명 대신 이름만 · 별명을 써 주세요.</p>
+      <ul class="pd-list" id="pdList"></ul>
+      <form class="pd-add" id="pdAdd" autocomplete="off">
+        <input name="name" maxlength="12" placeholder="새 학습자 이름" aria-label="새 학습자 이름">
+        <button type="submit" class="btn dark">추가</button>
+      </form>
+      <p class="msg" id="pdMsg" role="status"></p>
+    </section>
+  </div>
+  <div class="dlg" id="linkDlg" hidden role="dialog" aria-modal="true" aria-labelledby="ldTitle">
+    <section class="card dlg-card">
+      <div class="dlg-head"><h2 id="ldTitle">이 반의 링크</h2><button type="button" class="btn small" data-close>닫기</button></div>
+      <div class="ld-row"><b>학습자 노트북</b><input id="ldLearner" readonly><button type="button" class="btn small" data-copy="ldLearner">복사</button></div>
+      <div class="ld-row"><b>선생님 화면</b><input id="ldTeacher" readonly><button type="button" class="btn small" data-copy="ldTeacher">복사</button></div>
+      <p class="sub">학습자 노트북에서는 학습자 링크를 한 번 열면 다음부터 이 반으로 연결돼요. 이 링크를 가진 사람은 이 반의 명단 · 기록을 볼 수 있으니 팀 안에서만 나눠 주세요.</p>
+      <p class="msg" id="ldMsg" role="status"></p>
+      <button type="button" class="link" id="leaveRoom">이 컴퓨터에서 반 연결 끊기</button>
+    </section>
+  </div>
+
+  <p class="foot" id="foot">학습자 노트북과 같은 네트워크에서 연결돼요. 화면과 카메라 그림은 저장하지 않아요. 기록은 학습자 노트북에 학습자별로 남아요.</p>
+  <script src="vendor/supabase/supabase.js"></script>
+  <script src="js/cloud-config.js"></script>
+  <script src="js/cloud.js"></script>
+  <script src="js/teacher.bundle.js"></script>
+</body>
+</html>

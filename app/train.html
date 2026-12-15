@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>카메라 학습 도구 · 수세미 찾기</title>
+<style>
+  :root { --ink: #1f2328; --sub: #5b6470; --line: #d8dde3; --bg: #f5f6f8; --card: #fff; --key: #2f6fdb; --good: #1f8a4c; --warn: #c2410c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Pretendard", "Malgun Gothic", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 18px; background: var(--card); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 18px; margin: 0 12px 0 0; }
+  main { display: grid; grid-template-columns: minmax(320px, 1.1fr) minmax(340px, 1fr); gap: 16px; padding: 16px 18px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .card h2 { font-size: 16px; margin: 0 0 8px; }
+  .card h3 { font-size: 14px; margin: 14px 0 6px; }
+  .stage { position: relative; background: #000; border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 10; }
+  .stage video, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  button, select { font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  button.key { background: var(--key); color: #fff; border-color: var(--key); }
+  button.on { background: #e8f0fe; border-color: var(--key); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tabs button { flex: 1; }
+  .sub { color: var(--sub); font-size: 13px; line-height: 1.55; }
+  .sub b { color: var(--ink); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; max-height: 220px; overflow: auto; }
+  .thumb { position: relative; border-radius: 6px; overflow: hidden; border: 2px solid transparent; }
+  .thumb.has { border-color: var(--good); }
+  .thumb img { width: 100%; display: block; }
+  .thumb button { position: absolute; top: 2px; right: 2px; padding: 0 6px; font-size: 12px; line-height: 18px; }
+  .thumb span { position: absolute; left: 3px; bottom: 2px; font-size: 11px; color: #fff; text-shadow: 0 0 3px #000; }
+  .log { background: #f3f4f6; border-radius: 8px; padding: 8px 10px; font-size: 13px; white-space: pre-wrap; min-height: 40px; max-height: 160px; overflow: auto; }
+  .meter { height: 14px; background: #eceff3; border-radius: 7px; overflow: hidden; position: relative; }
+  .meter i { position: absolute; top: 0; bottom: 0; left: 0; background: var(--key); }
+  .meter b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--warn); }
+  .big { font-size: 28px; font-weight: 700; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; background: #eceff3; font-size: 13px; }
+  .pill.good { background: #def7e7; color: var(--good); }
+  table { border-collapse: collapse; font-size: 13px; width: 100%; }
+  td, th { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; }
+  [hidden] { display: none !important; }
+  #editor { width: 100%; border-radius: 8px; background: #000; cursor: crosshair; touch-action: none; display: block; }
+  input[type=range] { width: 180px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>카메라 학습 도구 · 수세미 찾기</h1>
+  <select id="camSel"><option value="">카메라 고르기</option></select>
+  <button id="camStart" class="key">카메라 켜기</button>
+  <span id="camState" class="sub">카메라가 꺼져 있어요</span>
+  <span style="flex:1"></span>
+  <button id="dataExport">데이터 내보내기</button>
+  <label class="sub"><button id="dataImportBtn" type="button">데이터 불러오기</button><input id="dataImport" type="file" accept=".json" hidden></label>
+</header>
+<div id="fileWarn" hidden style="margin:12px 18px 0;padding:12px 14px;border-radius:10px;background:#fff4e5;border:1px solid #f5c58a;font-size:14px;line-height:1.6">
+  <b>이 페이지를 파일(더블클릭)로 열었어요.</b> 사진 모으기와 학습은 되지만, 여기서 '앱에 적용'한 모델은 앱이 읽지 못해요.<br>
+  설거지훈련_v7_통합 폴더의 <b>'카메라 학습 도구 열기.cmd'</b>로 열어요. 키트 앱을 이미 켰다면 앱의 [개발자 설정] → '제작팀 점검' → '카메라 학습 도구 열기'를 눌러요(같은 주소라야 '앱에 적용'한 모델을 앱이 읽어요).
+</div>
+<main>
+  <section class="card">
+    <div class="stage"><video id="video" playsinline muted></video><canvas id="overlay"></canvas></div>
+    <p class="sub" id="liveText">학습한 모델이 있으면 화면 위에 찾은 수세미를 상자로 그려요. 파란 점선 = 물줄기로 보는 가운데 영역(앱의 개발자 설정 &gt; 수도꼭지 카메라에서 바꿔요).</p>
+    <div class="row">
+      <label class="sub"><input type="checkbox" id="liveSponge"> 수세미 실시간 확인</label>
+    </div>
+  </section>
+
+  <section class="card">
+
+    <div data-panel="sponge">
+      <p class="sub">수도꼭지 카메라로 사진을 모아 <b>수세미가 어디 있는지</b> 학습해요. 흑백 카메라라 색은 쓰지 않고 모양과 구멍 무늬를 봐요.<br>
+      수세미가 있는 사진은 상자를 그려서, 없는 사진은 그대로 저장해요. <b>있음 100장 · 없음 100장</b> 정도부터 시작해요(물 · 거품 · 손에 쥔 모습 · 거리 · 각도를 골고루).</p>
+      <div class="row">
+        <button id="snap" class="key">사진 찍기 (스페이스)</button>
+        <button id="burst">수세미 없는 장면 연속 찍기 (10초)</button>
+      </div>
+      <div id="editWrap" hidden>
+        <canvas id="editor"></canvas>
+        <p class="sub">수세미를 끌어서 상자로 감싸요.</p>
+        <div class="row">
+          <button id="saveHas" class="key" disabled>수세미 있음으로 저장 (Enter)</button>
+          <button id="saveNo">수세미 없음으로 저장 (N)</button>
+          <button id="editCancel">버리기 (Esc)</button>
+        </div>
+      </div>
+      <h3>모은 사진 <span id="spongeCount" class="pill">0장</span></h3>
+      <div class="grid" id="spongeGrid"></div>
+      <h3>학습</h3>
+      <div class="row"><button id="spongeTrain" class="key">수세미 학습하기</button><button id="spongeApply" disabled>앱에 적용(이 컴퓨터)</button><button id="spongeExport" disabled>모델 파일 내보내기</button></div>
+      <div class="log" id="spongeLog">사진을 모은 뒤 학습해요.</div>
+      <div class="row sub">물줄기 아래로 볼 최소 크기 <input type="range" id="near" min="0" max="0.6" step="0.01" value="0"> <span id="nearVal">0%</span></div>
+      <p class="sub">수도꼭지 바로 아래에 댔을 때만 '물에 닿음'으로 보게 하려면, 실시간 확인을 켜고 수세미를 물줄기 아래에 댄 크기보다 조금 작게 맞춘 뒤 '앱에 적용'을 눌러요.</p>
+    </div>
+
+    <h3>앱에 적용된 모델</h3>
+    <p class="sub" id="applied"></p>
+    <p class="sub">다른 컴퓨터에서도 쓰려면 '모델 파일 내보내기'로 받은 <b>sponge-model.json</b>을 <b>app\assets\models</b> 폴더에 넣어요. 이 컴퓨터에 적용한 모델이 있으면 그것을 먼저 써요.</p>
+    <div class="row"><button id="clearApplied">이 컴퓨터에 적용한 모델 지우기</button></div>
+  </section>
+</main>
+<script src="js/persist.js"></script>
+<script src="js/camlearn.js"></script>
+<script src="js/train.js"></script>
+</body>
+</html>

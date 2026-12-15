@@ -1,0 +1,6 @@
+# 학습자 기록 · 기기별 설정은 저장소에 올리지 않아요
+learner-records/
+app-settings.json
+__pycache__/
+.DS_Store
+Thumbs.db

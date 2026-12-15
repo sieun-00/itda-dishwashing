@@ -1,0 +1,231 @@
+@charset "utf-8";
+/* =================================================================
+   화면 스타일 (2026-10-29 확인): B 깔끔한 흰색 · 나눔스퀘어라운드 · 글씨 한 단계 크게
+   → 같은 날 오후 'A 모노'로 다듬음(맨 아래): 흰색 · 먹색 · 노랑 하나, 얇은 선 아이콘(js/icons.js)
+   - 흰 · 옅은 회색 바탕, 테두리는 머리카락 굵기, 그림자는 사진 위에 뜨는 것에만 옅게
+   - 노랑은 주요 단추(다 했어요 · 시작하기)에만
+   style.css · style-v4.css 위에 덧씌운다
+   ================================================================= */
+
+@font-face { font-family: "NanumSquareRound"; font-weight: 400; font-display: swap; src: url("assets/fonts/NanumSquareRoundR.woff2") format("woff2"); }
+@font-face { font-family: "NanumSquareRound"; font-weight: 700; font-display: swap; src: url("assets/fonts/NanumSquareRoundB.woff2") format("woff2"); }
+@font-face { font-family: "NanumSquareRound"; font-weight: 800 900; font-display: swap; src: url("assets/fonts/NanumSquareRoundEB.woff2") format("woff2"); }
+
+:root {
+  --ink: #111827;
+  --ink-soft: #6b7280;
+  --paper: #ffffff;
+  --line: #e8eaee;
+  --bg: #f3f4f6;
+  --sub: #f7f8fa;
+  --accent: #ffd43b;
+  --accent-ink: #2e2300;
+  --ok: #16a34a;
+  --hint: #fff7d6;
+  --shadow: 0 4px 16px rgba(0, 20, 40, 0.08);
+  --font: "NanumSquareRound", Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+body { color: var(--ink); }
+
+/* ---------- 공통 단추 · 칸 ---------- */
+.primary { border-radius: 18px; box-shadow: none; color: var(--accent-ink); font-size: 25px; font-weight: 800; }
+.primary:active { transform: scale(0.98); box-shadow: none; }
+.ghost { border: 0; background: var(--bg); font-size: 20px; font-weight: 700; }
+.ghost.small { font-size: 17px; }
+.seg { background: #eceef1; }
+.seg button { font-weight: 700; color: var(--ink-soft); }
+.seg button.on { box-shadow: 0 1px 4px rgba(0, 20, 40, 0.1); }
+.chip { background: rgba(255, 255, 255, 0.95); color: var(--ink-soft); box-shadow: var(--shadow); }
+.back-btn { border: 0; background: rgba(255, 255, 255, 0.96); font-size: 18px; font-weight: 700; box-shadow: var(--shadow); }
+.mode-chip { box-shadow: none; }
+
+/* ---------- 시작 · 설정 · 결과 카드 ---------- */
+.overlay { background: rgba(242, 244, 246, 0.6); }
+.card { border-radius: 28px; box-shadow: 0 16px 48px rgba(0, 20, 40, 0.12); }
+.card h1 { font-size: 38px; font-weight: 800; }
+.card h2 { font-size: 21px; font-weight: 800; }
+.lead { font-size: 19px; }
+.choice { border: 2px solid transparent; background: var(--sub); font-size: 21px; font-weight: 800; }
+.choice.selected { border-color: var(--accent); background: #fffdf3; box-shadow: none; }
+.mode-bubble { border: 0; background: var(--sub); }
+.mode-bubble h1 { font-size: 31px; }
+.mode-bubble p { font-size: 18px; }
+.mode-choice { border: 2px solid transparent; background: var(--sub); }
+.mode-choice:hover, .mode-choice:focus-visible { border-color: var(--accent); box-shadow: none; }
+/* 연습 고르기 카드 그림 = 팀 원본 일러스트(401×200) */
+.mode-art { aspect-ratio: 2 / 1; overflow: hidden; }
+.mode-art.art-virtual { background: #eef4ff; }
+.mode-art.art-real { background: #e8f6ee; }
+.mode-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.mode-choice strong { font-size: 29px; font-weight: 800; }
+.mode-desc { font-size: 18px; font-weight: 700; }
+.mode-tag { font-size: 15px; font-weight: 700; }
+.mode-flow { border: 0; background: var(--sub); font-size: 17px; font-weight: 700; }
+.picked { font-size: 19px; }
+.picked p { font-size: 17px; }
+.teacher-link { background: var(--sub); font-size: 16px; }
+.settings { border: 0; background: var(--sub); }
+.settings summary { font-size: 18px; }
+.settings .row { font-size: 18px; }
+.seg button { font-size: 17px; }
+.summary-card li { background: var(--sub); font-size: 19px; }
+.summary-card .sum-stats b { font-size: 24px; }
+
+/* ---------- 가상 연습용: 사진 위에 뜨는 것 ---------- */
+.bubble { border: 0; box-shadow: var(--shadow); }
+.bubble::before { display: none; }
+.bubble::after { left: -12px; top: 30px; border: 9px solid transparent; border-right: 13px solid var(--paper); }
+.teacher { max-width: min(660px, 50vw); }
+.bubble p { font-size: clamp(23px, 2.4vw, 32px); font-weight: 800; }
+.stages { gap: 2px; padding: 5px; background: rgba(255, 255, 255, 0.96); }
+.stages li { padding: 6px 12px; font-size: 16px; }
+.stages li.now { background: var(--ink); color: #fff; }
+.dish-count { font-size: 18px; background: rgba(255, 255, 255, 0.96); }
+.hint-btn { border: 0; background: #fff; color: var(--ink); font-size: 25px; font-weight: 800; box-shadow: var(--shadow); }
+.hint-btn span { font-size: 29px; }
+.hint-btn:active { transform: scale(0.97); box-shadow: var(--shadow); }
+.confirm-box { border: 0; box-shadow: 0 12px 36px rgba(0, 20, 40, 0.18); }
+.confirm-box .nod-icon { background: var(--hint); }
+.confirm-box strong { font-size: clamp(23px, 2.5vw, 32px); font-weight: 800; }
+.confirm-box p { font-size: 17px; }
+.confirm-btn { font-size: 25px; font-weight: 800; box-shadow: none; }
+.confirm-btn:active { transform: scale(0.97); box-shadow: none; }
+.flip-btn { font-size: 27px; font-weight: 800; box-shadow: var(--shadow); }
+.flip-btn:active { transform: translateX(-50%) scale(0.97); box-shadow: var(--shadow); }
+.check { border: 0; }
+.toast { background: var(--ink); font-size: 20px; }
+/* 실전 연습용에서는 아래 단추 줄을 가리지 않게 위로 */
+#real:not([hidden]) ~ .toast { bottom: 112px; }
+
+/* ---------- 실전 연습용(태블릿) ---------- */
+.real { background: var(--bg); }
+.real-stages { background: #fff; box-shadow: none; }
+.real-stages li { font-size: 17px; }
+.real-stages li.now { background: var(--ink); color: #fff; }
+.real .back-btn, .real .chip { box-shadow: none; }
+.real-card { border-radius: 24px; box-shadow: none; }
+.step-no { background: var(--bg); color: var(--ink); font-size: 18px; }
+.step-no b { font-size: 28px; }
+.step-dots i { background: #e5e8eb; }
+.step-dots i.done { background: #b0b8c1; }
+.dish-chip { background: var(--hint); }
+.real-teacher .bubble { background: var(--sub); box-shadow: none; }
+.real-teacher .bubble::after { border-right-color: var(--sub); }
+.real-teacher .bubble p { font-size: clamp(25px, 2.5vw, 32px); }
+.real-caption { font-size: clamp(32px, 3.7vw, 48px); font-weight: 800; }
+.real[data-guide="voice"] .real-caption { font-size: clamp(38px, 4.5vw, 58px); }
+.real-cam-head { font-size: 20px; }
+.real-cam-view { background: var(--sub); }
+.cam-off { font-size: 21px; color: var(--ink-soft); }
+.real-cam-note { font-size: 16px; }
+.act { border: 0; background: #fff; box-shadow: none; font-size: clamp(25px, 2.6vw, 34px); font-weight: 800; }
+.act:active { transform: scale(0.98); box-shadow: none; }
+.act.done { box-shadow: none; }
+.act.hint { background: var(--hint); }
+.act.hint.sent, .hint-btn.sent { border: 0; background: var(--ok); color: #fff; box-shadow: none; }
+.modal-card { border-radius: 28px; }
+.modal-card h2 { font-size: 33px; font-weight: 800; }
+.modal-card .sub { font-size: 20px; }
+.help-steps li { border: 0; background: var(--hint); font-size: 27px; }
+.ask-card .q { background: var(--hint); }
+.ask-card .modal-btns button { font-size: 27px; }
+
+@media (max-height: 880px) {
+  .card h1 { font-size: 31px; }
+  .lead { font-size: 17px; }
+  .card h2 { font-size: 19px; }
+  .choice { font-size: 19px; }
+  .primary { font-size: 23px; }
+}
+@media (max-height: 560px) {
+  .real-teacher .bubble p { font-size: 19px; }
+  .real-caption { font-size: 25px; }
+  .act { font-size: 20px; }
+}
+
+/* =================================================================
+   A 모노 (2026-10-29 오후 확인): 배치 정리 + 선 아이콘 + 머리카락 굵기 테두리
+   ================================================================= */
+
+/* ---------- 선 아이콘 ---------- */
+.ic { display: inline-block; width: 1.05em; height: 1.05em; flex: none; line-height: 0; }
+.ic svg { width: 100%; height: 100%; display: block; }
+.back-btn, .hint-btn, .confirm-btn, .flip-btn, .act, .ghost, .primary, .mode-tag, .check-title, .chip, .real-cam-head b, .modal-card h2 { display: inline-flex; align-items: center; justify-content: center; gap: 0.4em; }
+.modal-card h2 { justify-content: flex-start; }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: #3fb36b; }
+#hud .mode-chip .dot { background: #4f7cf5; }
+.hint-btn .ic, .act.hint .ic, .modal-card h2 .ic { color: #e0a800; }
+.summary-card li .self::before { content: "\2713\00a0"; }
+
+/* ---------- 가상 연습용: 위쪽 한 줄(연습 고르기 · 모드 ··· 단계), 선생님 말은 그 아래 ---------- */
+.mode-dock { top: 16px; left: 16px; flex-direction: row; align-items: center; gap: 8px; }
+.teacher { top: 72px; left: 16px; gap: 10px; max-width: min(680px, 58vw); }
+.teacher .avatar { width: 96px; height: 120px; background: none; }
+.bubble { margin-top: 6px; padding: 16px 22px; border-radius: 22px; box-shadow: 0 1px 2px rgba(17, 24, 39, 0.06), 0 10px 28px rgba(17, 24, 39, 0.1); }
+.bubble::after { top: 26px; }
+.dish-count { top: 72px; }
+.help-dock { left: 16px; bottom: 16px; }
+.chip, .back-btn, .stages, .dish-count, .hint-btn { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(12px); box-shadow: 0 1px 2px rgba(17, 24, 39, 0.06), 0 6px 20px rgba(17, 24, 39, 0.08); }
+.confirm-box .nod-icon { background: var(--sub); color: var(--ink); font-size: 30px; }
+
+/* ---------- 실전 연습용: 그림이 주인공, 카메라 칸은 좁게 ---------- */
+.real { gap: 14px; padding: 16px 18px; }
+.real-main { grid-template-columns: minmax(0, 2.15fr) minmax(250px, 0.85fr); gap: 14px; }
+.real-card { padding: 18px; gap: 12px; }
+.real-step-head { gap: 14px; flex-wrap: nowrap; }
+.step-no { padding: 4px 0; background: none; font-size: 17px; white-space: nowrap; }
+.step-no b { font-size: 26px; }
+.step-dots { flex: 1; gap: 4px; }
+.step-dots i { flex: 1; height: 6px; border-radius: 99px; background: #e5e7eb; }
+.step-dots i.done { background: #9ca3af; }
+.step-dots i.now { width: auto; background: var(--ink); }
+.dish-chip { flex: none; background: var(--sub); color: var(--ink); }
+.real-teacher .avatar { width: 72px; height: 90px; }
+.real-teacher .bubble { padding: 14px 20px; }
+.real-pic, .rp-svg { background: #f7f5f0; }
+.real-caption { padding: 2px 0 4px; }
+.cam-off { gap: 12px; }
+.cam-off .face { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: #fff; color: var(--ink-soft); font-size: 30px; }
+.cam-off b { font-size: 19px; }
+.real-cam-note { font-size: 14px; line-height: 1.45; }
+.act { min-height: 76px; border: 1px solid var(--line); border-radius: 20px; }
+.act .ic { width: 1.1em; height: 1.1em; }
+.act.done { border-color: transparent; }
+.act.hint { border-color: var(--line); background: #fff; }
+
+/* ---------- 시작 화면 ---------- */
+.overlay { background: rgba(243, 244, 246, 0.72); backdrop-filter: blur(14px); }
+.card { box-shadow: 0 24px 64px rgba(17, 24, 39, 0.12); }
+.card h1 { letter-spacing: -0.03em; }
+.mode-card { width: min(780px, 100%); padding: 32px; }
+.mode-head { gap: 16px; margin-bottom: 4px; }
+.head-pic { width: 64px; height: 80px; }
+.mode-bubble { padding: 0; background: none; }
+.mode-bubble h1 { font-size: 32px; letter-spacing: -0.03em; }
+.mode-bubble p { margin-top: 6px; }
+.mode-choices { gap: 16px; margin-top: 22px; }
+.mode-choice, .choice { border: 1px solid var(--line); background: #fff; }
+.mode-choice { padding: 12px 12px 20px; gap: 10px; border-radius: 24px; }
+.mode-choice:hover, .mode-choice:focus-visible { border-color: var(--ink); box-shadow: none; transform: translateY(-2px); }
+.choice.selected { border: 2px solid var(--ink); background: #fff; }
+.mode-art { border-radius: 16px; }
+.mode-choice strong { letter-spacing: -0.02em; margin-top: 4px; }
+.mode-desc { color: var(--ink-soft); }
+.mode-tag { padding: 6px 12px; gap: 6px; }
+.mode-tag.blue, .mode-tag.green { background: var(--sub); color: var(--ink-soft); }
+.mode-tag .ic { color: var(--ink); }
+.mode-flow { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 20px; padding: 0; background: none; color: var(--ink-soft); }
+.mode-flow span { display: inline-flex; align-items: center; gap: 8px; }
+.mode-flow b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 13px; }
+.mode-flow i { width: 28px; height: 1.5px; background: #d1d5db; }
+.ask-leave .big, .summary-card .big { display: grid; place-items: center; width: 72px; height: 72px; margin: 0 auto 10px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 34px; }
+
+/* 세로 태블릿: 선생님 말을 화면 폭만큼 넓게(3줄 안에 들게) */
+@media (orientation: portrait) {
+  .teacher { max-width: calc(100vw - 32px); }
+  .real-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.7fr) minmax(0, 1fr); }
+}
+
+/* v7: 설정 > 색상 > 수세미 색 */
+.k-set-sub { margin: 18px 4px 8px; font-size: calc(18px * var(--text-scale, 1)); font-weight: 800; color: var(--ink); }
+.k-sponge-pic { width: 64px; height: auto; flex: none; }

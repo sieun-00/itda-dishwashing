@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900">
+  <!-- 같이 해요, 자립: 첫 화면 배경. 혼자 사는 집에서 내 집 열쇠를 든 사람(2026-11-25 새로 그림) -->
+  <!-- 가운데(x 450~1150)는 첫 화면 카드가 덮으므로 사람은 오른쪽, 창문 · 화분은 왼쪽에 둔다 -->
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#FFF4C9" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#FFF4C9" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FDF4EF"/>
+      <stop offset="1" stop-color="#FAEDE6"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#3D3F63" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <!-- 하늘 · 구름 -->
+    <rect x="-10" y="-10" width="1620" height="920" fill="url(#sky)" stroke="none"/>
+    <g fill="#F7D6DC" stroke="none">
+      <path d="M96 150c0-28 26-46 52-38 10-30 54-40 76-14 22-14 56-2 58 26 22 2 32 26 22 42H104c-14-2-18-10-8-16Z"/>
+      <path d="M1236 128c0-24 22-40 44-32 9-26 46-34 64-12 19-12 48-2 50 22 19 2 28 22 19 36h-170c-12-2-15-8-7-14Z"/>
+      <path d="M1440 214c0-16 15-26 30-21 6-17 31-22 43-8 13-8 32-1 33 15 13 1 19 15 13 24h-113c-8-1-10-6-6-10Z" opacity="0.8"/>
+    </g>
+
+    <!-- 굴뚝(지붕 뒤) -->
+    <path d="M1196 248V120h70v172" fill="#A3A7DC"/>
+    <path d="M1184 106h94v26h-94Z" fill="#8F94CF"/>
+
+    <!-- 집 벽(박공 포함) -->
+    <path d="M78 346 800 84l722 262v504H78Z" fill="#F9DCE2"/>
+    <!-- 바닥 -->
+    <path d="M78 772h1444v78H78Z" fill="#F4C0CA"/>
+    <ellipse cx="800" cy="818" rx="520" ry="30" fill="#F1A9B7" stroke="none"/>
+    <!-- 지붕 -->
+    <path d="M16 344 800 42l784 302-34 26L800 92 50 370Z" fill="#9FA4DB"/>
+    <path d="M800 42v50" stroke="#3D3F63" stroke-width="3" opacity="0.35"/>
+
+    <!-- 밖의 땅 · 덤불 -->
+    <path d="M-10 850h1620v60H-10Z" fill="#EFD3C9"/>
+    <g fill="#9CCFA4">
+      <circle cx="30" cy="828" r="34"/><circle cx="66" cy="842" r="24"/>
+      <circle cx="1572" cy="826" r="34"/><circle cx="1536" cy="842" r="24"/>
+    </g>
+
+    <!-- ===== 왼쪽: 창문 · 서랍장 · 화분 ===== -->
+    <rect x="236" y="372" width="200" height="200" rx="6" fill="#FFFFFF"/>
+    <rect x="252" y="388" width="78" height="168" rx="3" fill="#CFE6F7"/>
+    <rect x="342" y="388" width="78" height="168" rx="3" fill="#CFE6F7"/>
+    <path d="M262 470l42-42M262 510l60-60M352 476l40-40" stroke="#FFFFFF" stroke-width="6" opacity="0.85"/>
+    <path d="M226 572h220v16H226Z" fill="#FFFFFF"/>
+    <!-- 서랍장 -->
+    <rect x="216" y="640" width="252" height="132" rx="6" fill="#FFFFFF"/>
+    <path d="M216 706h252M342 640v132" stroke-width="3"/>
+    <path d="M268 674h24M394 674h24M268 740h24M394 740h24" stroke-width="5"/>
+    <!-- 서랍장 위 작은 액자 -->
+    <rect x="378" y="590" width="56" height="50" rx="4" fill="#FFE7A8"/>
+    <path d="M388 628l12-14 10 10 8-8 8 12" fill="none" stroke-width="3"/>
+    <!-- 화분 -->
+    <g>
+      <path d="M150 600c-30-40-28-96 6-128 10 46 6 92-6 128Z" fill="#86C493"/>
+      <path d="M154 604c-46-18-74-62-66-108 38 26 60 66 66 108Z" fill="#7AB988"/>
+      <path d="M160 604c10-48 46-80 92-82-14 44-48 74-92 82Z" fill="#8FCC9B"/>
+      <path d="M158 606c22-34 58-48 92-36-22 30-56 44-92 36Z" fill="#7AB988"/>
+      <path d="M156 600c-2-40 2-80 2-118M154 604c-20-30-40-60-60-102M160 604c22-24 50-48 86-76" fill="none" stroke-width="3" opacity="0.6"/>
+      <path d="M118 612h80l-10 160h-60Z" fill="#FFFFFF"/>
+      <path d="M114 600h88v18h-88Z" fill="#F3E2D6"/>
+    </g>
+
+    <!-- ===== 가운데(카드 뒤): 선반 · 그림 · 시계 ===== -->
+    <rect x="548" y="370" width="150" height="112" rx="6" fill="#FFFFFF"/>
+    <path d="M566 462l38-46 26 30 18-20 34 36Z" fill="#B9DDC6" stroke-width="3"/>
+    <circle cx="660" cy="402" r="12" fill="#FFD36E" stroke-width="3"/>
+    <path d="M760 452h300" stroke-width="5"/>
+    <g stroke-width="3">
+      <rect x="782" y="388" width="22" height="64" fill="#9FA4DB"/>
+      <rect x="806" y="398" width="20" height="54" fill="#FFD36E"/>
+      <rect x="828" y="380" width="24" height="72" fill="#F49AAB"/>
+      <rect x="870" y="420" width="40" height="32" rx="6" fill="#9CCFA4"/>
+      <path d="M876 420c2-22 26-24 28 0" fill="#86C493"/>
+    </g>
+    <circle cx="1000" cy="392" r="34" fill="#FFFFFF"/>
+    <path d="M1000 372v20l14 10" fill="none"/>
+    <!-- 부엌 한쪽(오늘 배울 곳) -->
+    <rect x="700" y="610" width="300" height="162" rx="6" fill="#FFFFFF"/>
+    <path d="M700 646h300M850 646v126" stroke-width="3"/>
+    <path d="M760 610v-26h40" fill="none" stroke-width="5"/>
+    <path d="M900 610c0-26 50-26 50 0" fill="#CFE6F7" stroke-width="3"/>
+
+    <!-- ===== 오른쪽: 스탠드 · 현관문 · 열쇠를 든 사람 ===== -->
+    <circle cx="1196" cy="536" r="92" fill="url(#glow)" stroke="none"/>
+    <path d="M1164 500h64l14 50h-92Z" fill="#FFFFFF"/>
+    <path d="M1196 550v56" stroke-width="5"/>
+    <rect x="1146" y="606" width="104" height="18" rx="4" fill="#FFFFFF"/>
+    <path d="M1158 624v148M1238 624v148M1158 700h80" stroke-width="5"/>
+
+    <!-- 현관문 -->
+    <rect x="1394" y="408" width="128" height="364" rx="6" fill="#A3A7DC"/>
+    <rect x="1408" y="422" width="100" height="350" rx="4" fill="#FFFFFF"/>
+    <rect x="1424" y="446" width="68" height="120" rx="6" fill="none" stroke-width="3"/>
+    <rect x="1424" y="600" width="68" height="140" rx="6" fill="none" stroke-width="3"/>
+    <circle cx="1424" cy="588" r="8" fill="#A3A7DC"/>
+    <path d="M1376 772h164v16h-164Z" fill="#F7C873"/>
+
+    <!-- 사람: 장바구니를 들고, 내 집 열쇠를 번쩍 들었다 -->
+    <g>
+      <!-- 머리 뒤 -->
+      <path d="M1246 494c-6-64 110-70 108-4l6 84c-26 14-94 14-118 0Z" fill="#4A302C"/>
+      <!-- 다리 · 신발 -->
+      <path d="M1256 650h92l-6 112h-36l-4-74-4 74h-36Z" fill="#3E4A7A"/>
+      <ellipse cx="1278" cy="766" rx="25" ry="11" fill="#FFFFFF"/>
+      <ellipse cx="1326" cy="766" rx="25" ry="11" fill="#FFFFFF"/>
+      <!-- 왼팔(장바구니) -->
+      <path d="M1262 568c-20 16-30 50-28 86" fill="none" stroke="#3D3F63" stroke-width="34"/>
+      <path d="M1262 568c-20 16-30 50-28 86" fill="none" stroke="#8ED3C0" stroke-width="26"/>
+      <path d="M1206 668h56l-6 64h-44Z" fill="#F49AAB"/>
+      <path d="M1218 668c0-28 32-28 32 0" fill="none" stroke-width="4"/>
+      <path d="M1216 694h36" stroke-width="3" opacity="0.5"/>
+      <circle cx="1234" cy="660" r="13" fill="#FFE1D0"/>
+      <!-- 몸 -->
+      <path d="M1258 566c4-24 84-24 88 0l8 92h-104Z" fill="#8ED3C0"/>
+      <path d="M1284 546h36l-18 22Z" fill="#FFFFFF" stroke-width="3"/>
+      <path d="M1302 572v80" stroke-width="3" opacity="0.45"/>
+      <!-- 오른팔(열쇠를 든 손) -->
+      <path d="M1342 570c26-6 42-46 44-104" fill="none" stroke="#3D3F63" stroke-width="34"/>
+      <path d="M1342 570c26-6 42-46 44-104" fill="none" stroke="#8ED3C0" stroke-width="26"/>
+      <!-- 열쇠 -->
+      <path d="M1386 424v-58" stroke="#3D3F63" stroke-width="10"/>
+      <path d="M1386 424v-58" stroke="#F7C34E" stroke-width="4"/>
+      <path d="M1389 368h14v10h-14ZM1389 386h10v9h-10Z" fill="#F7C34E" stroke-width="3"/>
+      <circle cx="1386" cy="438" r="15" fill="none" stroke="#3D3F63" stroke-width="10"/>
+      <circle cx="1386" cy="438" r="15" fill="none" stroke="#F7C34E" stroke-width="4"/>
+      <circle cx="1386" cy="468" r="14" fill="#FFE1D0"/>
+      <path d="M1374 462c6-6 18-6 24 0" fill="none" stroke-width="3"/>
+      <!-- 반짝임 -->
+      <g fill="#FFD36E" stroke-width="3">
+        <path d="M1428 380l6 14 14 6-14 6-6 14-6-14-14-6 14-6Z"/>
+        <path d="M1346 352l4 9 9 4-9 4-4 9-4-9-9-4 9-4Z"/>
+        <path d="M1430 456l3 7 7 3-7 3-3 7-3-7-7-3 7-3Z"/>
+      </g>
+      <!-- 목 · 얼굴 -->
+      <path d="M1290 528h24v22h-24Z" fill="#FFE1D0"/>
+      <circle cx="1302" cy="496" r="44" fill="#FFE1D0"/>
+      <path d="M1258 494c-2-48 88-56 90-4-16-14-38-22-58-16-14 4-24 12-32 20Z" fill="#4A302C"/>
+      <path d="M1282 498q7-7 14 0M1310 498q7-7 14 0" fill="none" stroke-width="3.5"/>
+      <circle cx="1278" cy="512" r="7" fill="#F7A1AE" stroke="none" opacity="0.85"/>
+      <circle cx="1328" cy="512" r="7" fill="#F7A1AE" stroke="none" opacity="0.85"/>
+      <path d="M1292 514q11 12 22 0Z" fill="#E86F82" stroke-width="3"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>키트 마커 인쇄</title>
+  <style>
+    :root { --mark: 18mm; --ink: #1d1d1f; --soft: #6e6e73; --line: #d2d2d7; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px; background: #f5f5f7; color: var(--ink); font-family: "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif; line-height: 1.5; }
+    main { max-width: 190mm; margin: 0 auto; }
+    h1 { margin: 0 0 4px; font-size: 26px; }
+    h2 { margin: 22px 0 8px; font-size: 19px; }
+    p, li { font-size: 16px; }
+    .lead { margin: 0 0 14px; color: var(--soft); }
+    .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 18px; padding: 12px 14px; border-radius: 14px; background: #fff; }
+    .bar label { font-weight: 600; }
+    .bar select, .bar button { min-height: 44px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; }
+    .bar button { border-color: transparent; background: #0071e3; color: #fff; font-weight: 600; }
+    .sheet { padding: 8mm; border-radius: 14px; background: #fff; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6mm 4mm; }
+    .tile { display: grid; justify-items: center; gap: 1.5mm; break-inside: avoid; }
+    /* 검은 네모 한 변이 --mark. 둘레의 흰 여백(한 칸)까지 함께 오려 붙인다 */
+    .tile svg { width: calc(var(--mark) * 8 / 6); height: calc(var(--mark) * 8 / 6); outline: 0.2mm dashed #9a9aa0; }
+    .tile b { font-size: 12pt; }
+    .tile span { color: var(--soft); font-size: 9pt; text-align: center; }
+    ol { margin: 0; padding-left: 22px; }
+    code { padding: 1px 5px; border-radius: 5px; background: #ececf0; }
+    @media print {
+      body { padding: 0; background: #fff; }
+      .no-print { display: none; }
+      .sheet { padding: 0; }
+      @page { size: A4; margin: 12mm; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="no-print">
+      <h1>키트 마커 인쇄</h1>
+      <p class="lead">그릇 안쪽 4개 · 바깥쪽 4개 · 수세미 2개. 수도꼭지 카메라가 이 마커를 보고 물이 닿는 곳을 알아요.</p>
+      <div class="bar">
+        <label for="size">검은 네모 크기</label>
+        <select id="size">
+          <option value="15">15mm (작은 그릇)</option>
+          <option value="18" selected>18mm (권장)</option>
+          <option value="21">21mm</option>
+          <option value="24">24mm (큰 그릇 · 멀리서 볼 때)</option>
+        </select>
+        <button type="button" id="print">인쇄하기</button>
+      </div>
+    </div>
+
+    <div class="sheet">
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <div class="no-print">
+      <h2>인쇄할 때</h2>
+      <ol>
+        <li>인쇄 창에서 <b>배율 100%</b>(실제 크기)로 뽑아요. '용지에 맞춤'은 꺼요.</li>
+        <li><b>무광</b> 방수 스티커 용지를 써요. 번들거리면 카메라에 빛이 반사돼서 못 읽어요. 코팅도 무광으로 해요.</li>
+        <li>점선을 따라 <b>흰 여백까지</b> 오려요. 검은 네모 둘레에 흰 여백이 있어야 읽혀요.</li>
+      </ol>
+      <h2>붙일 때</h2>
+      <ol>
+        <li><b>그릇 안쪽 1~4</b>: 안쪽 벽의 중간 높이에, 위(12시) · 오른쪽(3시) · 아래(6시) · 왼쪽(9시) 순서로 붙여요. 그릇 센서의 구역 I1~I4와 같은 자리예요.</li>
+        <li><b>그릇 바깥쪽 1~4</b>: 바깥 벽의 중간 높이에, 구역 O1~O4의 가운데에 붙여요.</li>
+        <li><b>수세미</b>: 구겨지지 않는 단단한 면에 붙여요. 앞뒤에 하나씩 붙이면 어느 쪽으로 들어도 보여요.</li>
+        <li>마커가 주름지거나 접히지 않게 붙여요. 방향(위아래)은 상관없어요.</li>
+      </ol>
+      <h2>확인할 때</h2>
+      <p>앱의 <b>키트 연결 화면 → 카메라 켜기 → 제작팀 점검</b>을 열고 마커를 카메라에 비추면 번호와 자리가 보여요.</p>
+      <p class="lead">무늬는 <code>js/kit/markers.js</code>에 있어요. 인식기도 같은 표를 쓰기 때문에, 꼭 이 페이지에서 인쇄한 마커를 써요.</p>
+    </div>
+  </main>
+
+  <script src="js/markers.bundle.js"></script>
+</body>
+</html>

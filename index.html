@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>설거지 훈련 · 혜진원</title>
+  <script>
+    // 반 링크(#room=…)로 들어오면 바로 학습자 화면으로
+    if (/room=/.test(location.hash)) location.replace("app/index.html" + location.hash);
+  </script>
+  <style>
+    @font-face { font-family: "Pretendard"; src: url("app/assets/fonts/PretendardVariable.woff2") format("woff2"); font-weight: 100 900; }
+    :root { --ink: #2b2620; --sub: #6f675c; --line: #e4ddcf; --bg: #f4efe4; --card: #fffdf8; --yellow: #ffd34d; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--ink); font-family: "Pretendard", system-ui, sans-serif; }
+    main { width: min(520px, 100%); display: flex; flex-direction: column; gap: 14px; }
+    h1 { margin: 0 0 4px; font-size: 30px; }
+    p { margin: 0; color: var(--sub); line-height: 1.6; }
+    a.go { display: flex; flex-direction: column; gap: 4px; padding: 22px 24px; border: 1.5px solid var(--line); border-radius: 18px; background: var(--card); color: inherit; text-decoration: none; }
+    a.go b { font-size: 22px; }
+    a.go span { color: var(--sub); font-size: 15px; }
+    a.go.main { border-color: #e8b923; background: var(--yellow); }
+    a.go.main span { color: #5a4a12; }
+    a.go:focus-visible, a.go:hover { outline: 3px solid var(--ink); outline-offset: 2px; }
+    small { color: var(--sub); line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>설거지 훈련</h1>
+    <p>혜진원 자립 준비를 위한 설거지 연습 프로그램이에요.</p>
+    <a class="go main" href="app/index.html"><b>연습하기</b><span>학습자 노트북에서 열어요</span></a>
+    <a class="go" href="app/teacher.html"><b>선생님 화면</b><span>반을 만들고, 학습자 명단을 정하고, 연습을 지켜봐요</span></a>
+    <small>다른 곳에서도 선생님 화면과 연결하려면 선생님 화면의 <b>링크</b> 버튼에 있는 학습자 링크로 열어 주세요.</small>
+  </main>
+</body>
+</html>

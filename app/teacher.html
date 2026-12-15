@@ -103,10 +103,26 @@
       <section class="card log" aria-label="기록">
         <div class="log-head">
           <h2>기록</h2>
-          <span class="sub" id="logNote">최신이 위 · 연습이 끝나도 남아요</span>
-          <label><input type="checkbox" id="showSay"> 안내 말도 보기</label>
+          <div class="seg lg-seg" id="logSeg" role="group" aria-label="기록 보는 방법">
+            <button type="button" data-lv="steps" aria-pressed="true">단계별</button>
+            <button type="button" data-lv="time" aria-pressed="false">시간 순</button>
+          </div>
+          <label id="showSayLbl" hidden><input type="checkbox" id="showSay"> 안내 말도</label>
         </div>
-        <ol class="events" id="events"></ol>
+        <!-- v8(12-16): 이번 연습 한 줄 요약(시간 · 단계 · 도움) -->
+        <div class="lg-sum" id="logSum"></div>
+        <div class="lg-body">
+          <table class="lg-steps" id="logSteps">
+            <thead><tr><th>단계</th><th class="num">걸린 시간</th><th>도움 · 넘어간 방법</th></tr></thead>
+            <tbody id="logStepsBody"></tbody>
+          </table>
+          <ol class="events" id="events" hidden></ol>
+        </div>
+        <!-- v8(12-16): 이 화면을 연 뒤에 한 연습들 — 끝까지 했는지 · 어디서 멈췄는지 -->
+        <div class="lg-runs" id="logRuns" hidden>
+          <h3>지난 연습</h3>
+          <table><thead><tr><th>시작</th><th>누가</th><th>연습</th><th>결과</th><th class="num">시간</th><th class="num">도와줘요</th></tr></thead><tbody id="logRunsBody"></tbody></table>
+        </div>
       </section>
     </div>
     <div class="veil" id="veil" hidden></div>
@@ -184,7 +200,8 @@
   <div class="dlg" id="peopleDlg" hidden role="dialog" aria-modal="true" aria-labelledby="pdTitle">
     <section class="card dlg-card">
       <div class="dlg-head"><h2 id="pdTitle">학습자 명단</h2><button type="button" class="btn small" data-close>닫기</button></div>
-      <p class="sub">여기서 만든 이름이 학습자 노트북의 '누가 연습해요?'에 나와요. 동그라미를 누르면 색이 바뀌어요. 실명 대신 이름만 · 별명을 써 주세요.</p>
+      <p class="sub">여기서 만든 이름이 학습자 노트북의 '누가 연습해요?'에 나와요. 동그라미를 누르면 색이, '오른손잡이'를 누르면 손잡이가 바뀌어요(수세미를 드는 손과 안내 말이 바뀌어요). 실명 대신 이름만 · 별명을 써 주세요.</p>
+      <p class="msg error" id="pdHandNote" hidden>서버에 손잡이 칸이 아직 없어요. Supabase SQL Editor에서 supabase/setup.sql을 한 번 더 실행해 주세요.</p>
       <ul class="pd-list" id="pdList"></ul>
       <form class="pd-add" id="pdAdd" autocomplete="off">
         <input name="name" maxlength="12" placeholder="새 학습자 이름" aria-label="새 학습자 이름">

@@ -240,3 +240,40 @@ body.helping .help { position: relative; z-index: 6; background: var(--red-bg); 
 .pd-add { display: flex; gap: 8px; }
 .pd-add input { flex: 1; min-height: 44px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 12px; font-size: 16px; }
 .btn.sure { border-color: var(--red); color: var(--red); }
+
+/* ---------- v8(12-16): 지금 연습 기록 — 한 줄 요약 · 단계별 표 · 지난 연습 결과 ---------- */
+.lg-seg { padding: 3px; }
+.lg-seg button { min-height: 32px; padding: 0 12px; font-size: 13px; }
+.lg-sum { display: flex; flex-wrap: wrap; gap: 6px; }
+.lg-sum:empty { display: none; }
+.chip-s { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 10px; border-radius: 999px; background: var(--soft); color: var(--ink); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chip-s b { font-weight: 800; }
+.chip-s.help { background: var(--red-bg); color: var(--red); }
+.chip-s.hint { background: #FFF1CC; color: #7A5300; }
+.chip-s.skip { background: #FFE9A8; color: var(--yellow-ink); }
+.chip-s.say { background: #E3EEFB; color: #1D4F91; }
+.chip-s.ok { background: var(--green-bg); color: var(--green-ink); }
+.chip-s.stop { background: #F3E4D3; color: #7A3E12; }
+.chip-s.now { background: var(--ink); color: #fff; }
+.lg-body { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+.lg-steps { width: 100%; border-collapse: collapse; font-size: 13px; }
+.lg-steps th { position: sticky; top: 0; z-index: 1; padding: 4px 6px; background: var(--card); color: var(--sub); font-size: 12px; font-weight: 700; text-align: left; border-bottom: 1px solid var(--line); }
+.lg-steps td { padding: 4px 6px; border-bottom: 1px solid #EFE8DA; vertical-align: middle; }
+.lg-steps .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; width: 64px; }
+.lg-steps .stg { display: inline-block; min-width: 2.2em; margin-right: 6px; padding: 1px 6px; border-radius: 6px; background: var(--soft); color: var(--sub); font-size: 11px; font-weight: 800; text-align: center; }
+.lg-steps tr.cur td { background: #FFF8DC; font-weight: 700; }
+.lg-steps tr.slow .num { color: var(--red); font-weight: 800; }
+.lg-steps .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.lg-steps .tags .chip-s { min-height: 22px; padding: 0 7px; font-size: 12px; }
+.lg-steps .empty td { padding: 14px 6px; color: var(--sub); }
+.lg-runs { flex: none; max-height: 34%; overflow-y: auto; border-top: 1px solid var(--line); padding-top: 6px; }
+.lg-runs h3 { margin: 0 0 4px; font-size: 13px; color: var(--sub); }
+.lg-runs table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.lg-runs th { padding: 3px 6px; color: var(--sub); font-size: 12px; font-weight: 700; text-align: left; }
+.lg-runs td { padding: 4px 6px; border-top: 1px solid #EFE8DA; white-space: nowrap; }
+.lg-runs .num { text-align: right; font-variant-numeric: tabular-nums; }
+.events li .ic { flex: none; width: 22px; text-align: center; }
+.lg-steps th:first-child { width: 52%; }
+.lg-steps td:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; }
+.hand-btn { flex: none; min-width: 92px; }
+.hand-btn.lefty { border-color: #1D4F91; background: #E3EEFB; color: #1D4F91; }

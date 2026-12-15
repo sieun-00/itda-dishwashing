@@ -380,7 +380,8 @@ var EVENT_TEXT = {
   skip: () => "선생님이 이 단계를 건너뜀",
   skipTo: (e) => `선생님이 단계 이동: ${stageName(e.stage)}`,
   confirmWait: () => "'다 했어요'를 기다림",
-  confirm: (e) => e.by === "nod" ? `끄덕임으로 확인 (${e.secs}초)` : e.by === "teacher" ? "선생님이 다음으로 넘김" : e.by === "check" ? "그릇 확인을 마쳤어요" : `'다 했어요'를 눌렀어요` + (e.secs ? ` (${e.secs}초)` : ""),
+  confirm: (e) => e.by === "nod" ? `끄덕임으로 확인 (${e.secs}초)` : e.by === "teacher" ? "선생님이 다음으로 넘김" : e.by === "check" ? "그릇 확인을 마쳤어요" : e.by === "hands" ? "손 동작으로 넘어감" : e.by === "thumb" ? "엄지 척으로 넘어감" : `'다 했어요'를 눌렀어요` + (e.secs ? ` (${e.secs}초)` : ""),
+  hands: (e) => e.on ? "손 인식을 켰어요" : "손 인식을 켜지 못했어요",
   check: (e) => `그릇 확인: ${e.text || e.result}`,
   stepDone: (e) => e.by === "teacher" ? "선생님이 다음으로 넘김" : "단계를 마쳤어요",
   zoneDone: (e) => `닦은 구역: ${(e.zones || []).join(", ")}`,
@@ -404,45 +405,149 @@ var evText = (e) => {
   return f ? f(e) : e.type;
 };
 // 연습마다(run) 받은 일을 모아 둔다 → 학습자 노트북은 최근 30개만 보내도, 선생님 화면에는 그 연습의 처음부터 남는다
+// v8(12-16): 단계별 기록(done) · 마지막 단계 · 끝까지 했는지도 모아서, 지난 연습에 결과를 보여 준다
 var runs = [];
 function runLog(s) {
   const id = s.run || null;
   if (!id) return null;
   let r = runs.find((x) => x.id === id);
   if (!r) {
-    r = { id, who: s.who?.name || "이름 없이", task: s.task, ev: /* @__PURE__ */ new Map(), says: [], lastSay: "", end: null };
+    r = { id, who: s.who?.name || "이름 없이", task: s.task, mode: s.mode, ev: /* @__PURE__ */ new Map(), says: [], lastSay: "", end: null, done: [] };
     runs.unshift(r);
-    runs.splice(4);
+    runs.splice(6);
   }
   for (const e of s.events || []) r.ev.set(`${e.t}|${e.type}|${e.step || ""}`, e);
   if (s.say && s.say !== r.lastSay) {
     r.lastSay = s.say;
     r.says.push({ t: s.elapsed || 0, type: "sayLine", text: s.say, step: s.step?.label });
   }
-  r.end = s.finished ? Date.now() : null;
+  if (Array.isArray(s.done) && s.done.length >= r.done.length) r.done = s.done;
+  r.finished = !!s.finished;
+  r.end = s.finished ? r.end || Date.now() : null;
   r.elapsed = s.elapsed;
+  r.who = s.who?.name || r.who;
+  r.task = s.task || r.task;
+  r.mode = s.mode || r.mode;
+  r.counts = s.counts || r.counts;
+  if (s.step) r.step = { label: s.step.label, index: s.step.index, total: s.step.total };
+  r.stage = s.stage;
   return r;
 }
+var logView = "steps";
+$("#logSeg").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-lv]");
+  if (!b) return;
+  logView = b.dataset.lv;
+  $("#logSeg").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  paintLog();
+});
+var STAGE_SHORT = (id) => {
+  const n = stageName(id || "");
+  return n.length > 4 ? n.slice(0, 4) : n;
+};
+// 단계마다 생긴 일(이벤트)을 단계 이름으로 묶는다
+function evByStep(r) {
+  const m = /* @__PURE__ */ new Map();
+  for (const e of r.ev.values()) {
+    if (!e.step) continue;
+    const o = m.get(e.step) || { help: 0, hint: 0, say: 0, skip: 0, nag: 0, by: "" };
+    if (e.type === "help") o.help++;
+    else if (e.type === "hint") o.hint++;
+    else if (e.type === "say") o.say++;
+    else if (e.type === "skip" || e.type === "skipTo") o.skip++;
+    else if (e.type === "nag") o.nag++;
+    else if (e.type === "confirm") o.by = e.by;
+    m.set(e.step, o);
+  }
+  return m;
+}
+var BY_TEXT = { nod: "끄덕임", button: "'다 했어요'", teacher: "선생님이 넘김", check: "그릇 확인", hands: "손 동작", thumb: "엄지 척" };
+function stepTags(o, d) {
+  const t = [];
+  if (o?.help) t.push(`<span class="chip-s help">도와줘요 ${o.help}</span>`);
+  if (d?.h || o?.hint) t.push(`<span class="chip-s hint">힌트 ${Math.max(d?.h || 0, o?.hint || 0)}</span>`);
+  if (o?.say) t.push(`<span class="chip-s say">선생님 말 ${o.say}</span>`);
+  if (d?.k || o?.skip) t.push('<span class="chip-s skip">건너뜀</span>');
+  else if (o?.by && BY_TEXT[o.by]) t.push(`<span class="chip-s ok">${BY_TEXT[o.by]}</span>`);
+  else if (d && !t.length) t.push('<span class="chip-s ok">스스로</span>');
+  return t.join("");
+}
+function runResult(r, live) {
+  if (r.finished) return '<span class="chip-s ok">끝까지 했어요</span>';
+  if (live) return '<span class="chip-s now">연습 중</span>';
+  const st = r.step;
+  return `<span class="chip-s stop">중간에 멈춤${st ? ` · ${st.index + 1}/${st.total} ${escapeHtml(st.label)}` : ""}</span>`;
+}
 function paintLog() {
-  const showSay = $("#showSay").checked;
-  const html = runs.map((r, i) => {
-    const list = [...r.ev.values(), ...showSay ? r.says : []].sort((a, b) => b.t - a.t);
-    const head = i === 0 ? "" : `<li class="run-sep">지난 연습 · ${escapeHtml(r.who)} · ${fmt(r.elapsed)}</li>`;
-    return head + list.map((e) => {
+  const r = S?.run && runs.find((x) => x.id === S.run) || runs[0], live = !!(r && S && S.run === r.id && !S.finished && practicing());
+  // 한 줄 요약
+  const c = r?.counts || {}, says = r ? [...r.ev.values()].filter((e) => e.type === "say").length : 0;
+  $("#logSum").innerHTML = r ? [
+    runResult(r, live),
+    `<span class="chip-s">시간 <b>${fmt(r.elapsed)}</b></span>`,
+    r.step ? `<span class="chip-s">단계 <b>${r.finished ? r.step.total : r.step.index + 1}/${r.step.total}</b></span>` : "",
+    c.help ? `<span class="chip-s help">도와줘요 <b>${c.help}</b></span>` : "",
+    c.hint ? `<span class="chip-s hint">힌트 <b>${c.hint}</b></span>` : "",
+    c.skip ? `<span class="chip-s skip">건너뜀 <b>${c.skip}</b></span>` : "",
+    says ? `<span class="chip-s say">선생님 말 <b>${says}</b></span>` : ""
+  ].join("") : "";
+  // 단계별 표(최신이 위): 지금 단계 + 마친 단계
+  const stepsView = logView === "steps";
+  $("#logSteps").hidden = !stepsView;
+  $("#events").hidden = stepsView;
+  $("#showSayLbl").hidden = stepsView;
+  if (stepsView) {
+    let html = "";
+    if (r) {
+      const by = evByStep(r), done = r.done || [];
+      const avg = done.length ? done.reduce((a, d) => a + (d.s || 0), 0) / done.length : 0;
+      if (live && r.step) {
+        const spent = Math.max(0, (r.elapsed || 0) - done.reduce((a, d) => a + (d.s || 0), 0));
+        html += `<tr class="cur"><td><span class="stg">${escapeHtml(STAGE_SHORT(r.stage))}</span>${escapeHtml(r.step.label)} <span class="chip-s now">지금</span></td><td class="num">${fmt(spent)}</td><td><div class="tags">${stepTags(by.get(r.step.label))}</div></td></tr>`;
+      }
+      html += done.slice().reverse().map((d) => {
+        const slow = avg && d.s > Math.max(20, avg * 2);
+        return `<tr class="${slow ? "slow" : ""}"><td><span class="stg">${escapeHtml(STAGE_SHORT(d.g))}</span>${escapeHtml(d.l)}</td><td class="num">${fmt(d.s)}</td><td><div class="tags">${stepTags(by.get(d.l), d)}</div></td></tr>`;
+      }).join("");
+    }
+    html = html || '<tr class="empty"><td colspan="3">아직 기록이 없어요. 학습자가 연습을 시작하면 단계마다 걸린 시간과 도움이 쌓여요.</td></tr>';
+    const tb = $("#logStepsBody");
+    if (tb.dataset.html !== html) {
+      tb.dataset.html = html;
+      tb.innerHTML = html;
+    }
+  } else {
+    const showSay = $("#showSay").checked;
+    const ICON = { help: "🙋", hint: "💡", say: "💬", skip: "⏭", skipTo: "⏭", confirm: "✓", stepDone: "✓", check: "🔍", nag: "🔁" };
+    const list = r ? [...r.ev.values(), ...showSay ? r.says : []].sort((a, b) => b.t - a.t) : [];
+    const html = list.map((e) => {
       const cls = e.type === "help" ? "ev-help" : e.type === "sayLine" ? "say-ev" : e.type === "check" ? "check" : "";
       const text = e.type === "sayLine" ? `안내: ${e.text}` : evText(e);
-      return `<li class="${cls}"><time>${fmt(e.t)}</time><span>${escapeHtml(text)}${e.step ? ` <small>· ${escapeHtml(e.step)}</small>` : ""}</span></li>`;
+      return `<li class="${cls}"><time>${fmt(e.t)}</time><span class="ic">${ICON[e.type] || "·"}</span><span>${escapeHtml(text)}${e.step ? ` <small>· ${escapeHtml(e.step)}</small>` : ""}</span></li>`;
     }).join("");
-  }).join("");
-  const ol = $("#events");
-  if (ol.dataset.html !== html) {
-    ol.dataset.html = html;
-    ol.innerHTML = html || "<li><span>아직 기록이 없어요. 학습자가 연습을 시작하면 여기에 쌓여요.</span></li>";
+    const ol = $("#events");
+    if (ol.dataset.html !== html) {
+      ol.dataset.html = html;
+      ol.innerHTML = html || "<li><span>아직 기록이 없어요.</span></li>";
+    }
+  }
+  // 지난 연습(이 화면을 연 뒤): 끝까지 했는지 · 어디서 멈췄는지
+  const past = runs.filter((x) => x !== r);
+  $("#logRuns").hidden = !past.length;
+  const rows = past.map((x) => `<tr><td>${timeOfRun(x.id)}</td><td>${escapeHtml(x.who)}</td><td>${escapeHtml(TASK_TEXT[x.task] || "")}</td><td>${runResult(x, false)}</td><td class="num">${fmt(x.elapsed)}</td><td class="num">${x.counts?.help || 0}</td></tr>`).join("");
+  const rb = $("#logRunsBody");
+  if (rb.dataset.html !== rows) {
+    rb.dataset.html = rows;
+    rb.innerHTML = rows;
   }
 }
+var timeOfRun = (t) => {
+  const d = new Date(t);
+  return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
 $("#showSay").addEventListener("change", paintLog);
-var TASK_TEXT = { kit: "키트로 연습", real: "실전 연습", dish: "화면으로 연습", virtual: "화면으로 연습", intro: "시작 이야기" };
-var taskText = (s) => (TASK_TEXT[s.task] || "") + ((s.task === "dish" || s.task === "virtual") && s.mode === "camera" ? "(카메라 손 인식)" : "");
+var TASK_TEXT = { kit: "키트로 연습", real: "실전 연습", dish: "과정 연습", virtual: "과정 연습", intro: "시작 이야기" };
+var taskText = (s) => (TASK_TEXT[s.task] || "") + ((s.task === "dish" || s.task === "virtual") && s.mode === "touch" ? "(마우스)" : "");
 function render(d, quiet = false) {
   const s = d.state;
   const age = d.age;
@@ -678,7 +783,7 @@ try {
   recState.trendOpen = localStorage.getItem("itda-teacher.trend") !== "0";
 } catch {
 }
-var KIND = { kit: "키트", real: "실전", virtual: "화면" };
+var KIND = { kit: "키트", real: "실전", virtual: "과정" };
 var realSteps = (r) => (r.st || []).filter((s) => !s[5]);
 var alone = (s) => !s[2] && !s[3] && !s[4];
 var soloOf = (r) => {
@@ -719,7 +824,7 @@ async function paintRecords(force = false) {
   const counts = { all: list.length };
   for (const r of list) counts[r.p] = (counts[r.p] || 0) + 1;
   if (recState.kind !== "all" && !counts[recState.kind]) recState.kind = "all";
-  $("#kindFilter").innerHTML = [["all", "전체"], ["kit", "키트"], ["real", "실전"], ["virtual", "화면"]].filter(([k]) => k === "all" || counts[k]).map(([k, l]) => `<button type="button" role="radio" data-kind="${k}" aria-checked="${recState.kind === k}">${l} ${counts[k] || 0}</button>`).join("");
+  $("#kindFilter").innerHTML = [["all", "전체"], ["kit", "키트"], ["real", "실전"], ["virtual", "과정"]].filter(([k]) => k === "all" || counts[k]).map(([k, l]) => `<button type="button" role="radio" data-kind="${k}" aria-checked="${recState.kind === k}">${l} ${counts[k] || 0}</button>`).join("");
   const shown = list.filter((r) => recState.kind === "all" || r.p === recState.kind);
   // 견주기: 끝까지 한 연습만, 같은 묶음끼리
   const groups = /* @__PURE__ */ new Map();
@@ -1010,7 +1115,8 @@ function startCloud() {
 // 학습자 명단(선생님이 만든다)
 var COLORS = 6;
 function paintPeopleDlg() {
-  $("#pdList").innerHTML = cloudPeople.map((p) => `<li data-id="${p.id}"><button type="button" class="dot-btn" data-c="${p.c}" data-act="color" aria-label="${escapeHtml(p.name)} 색 바꾸기"><span class="dot"></span></button><input value="${escapeHtml(p.name)}" maxlength="12" aria-label="이름" data-act="name"><button type="button" class="btn small" data-act="del">지우기</button></li>`).join("") || '<li class="none">아직 학습자가 없어요. 아래에 이름을 적고 추가해요.</li>';
+  $("#pdList").innerHTML = cloudPeople.map((p) => `<li data-id="${p.id}"><button type="button" class="dot-btn" data-c="${p.c}" data-act="color" aria-label="${escapeHtml(p.name)} 색 바꾸기"><span class="dot"></span></button><input value="${escapeHtml(p.name)}" maxlength="12" aria-label="이름" data-act="name"><button type="button" class="btn small hand-btn${p.hand === "L" ? " lefty" : ""}" data-act="hand" title="누르면 바뀌어요">${p.hand === "L" ? "왼손잡이" : "오른손잡이"}</button><button type="button" class="btn small" data-act="del">지우기</button></li>`).join("") || '<li class="none">아직 학습자가 없어요. 아래에 이름을 적고 추가해요.</li>';
+  $("#pdHandNote").hidden = CLOUDC.api.handReady !== false;
 }
 function pdSay(t, bad) {
   $("#pdMsg").classList.toggle("error", !!bad);
@@ -1050,7 +1156,7 @@ $("#pdAdd").addEventListener("submit", (e) => {
   const c = [...Array(COLORS).keys()].find((k) => !used.has(k)) ?? cloudPeople.length % COLORS;
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   e.target.reset();
-  savePerson({ id, name, c, ord: Math.max(0, ...cloudPeople.map((p) => p.ord || 0)) + 1 }, `${name} 님을 추가했어요`);
+  savePerson({ id, name, c, hand: "R", ord: Math.max(0, ...cloudPeople.map((p) => p.ord || 0)) + 1 }, `${name} 님을 추가했어요`);
 });
 $("#pdList").addEventListener("change", (e) => {
   const li = e.target.closest("li[data-id]"), p = li && cloudPeople.find((x) => x.id === li.dataset.id);
@@ -1066,6 +1172,8 @@ $("#pdList").addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"), li = b?.closest("li[data-id]"), p = li && cloudPeople.find((x) => x.id === li.dataset.id);
   if (!p) return;
   if (b.dataset.act === "color") return savePerson({ ...p, c: (p.c + 1) % COLORS }, "색을 바꿨어요");
+  // v8(12-16): 오른손잡이 · 왼손잡이 — 수세미를 드는 손과 안내 말이 바뀌어요
+  if (b.dataset.act === "hand") return savePerson({ ...p, hand: p.hand === "L" ? "R" : "L" }, p.hand === "L" ? `${p.name} 님: 오른손잡이(오른손으로 수세미)` : `${p.name} 님: 왼손잡이(왼손으로 수세미)`);
   if (b.dataset.act === "del") {
     if (!b.dataset.sure) {
       b.dataset.sure = "1";

@@ -92,14 +92,34 @@
   const room = ROOM;
   const api = {
     // 학습자 명단(선생님이 만든다). 지운 사람은 빼고, 차례대로
+    // v8(12-16): hand(오른손잡이 R · 왼손잡이 L) 칸. 서버에 아직 그 칸이 없으면(SQL을 다시 안 돌림) 없이 읽고 쓴다
+    handReady: true,
     async people() {
-      const rows = cfg.fake ? fake.read("people").filter((r) => r.room === room) : await q((d) => d.from("itda_people").select("id,name,c,ord,deleted").eq("room", room));
+      let rows;
+      if (cfg.fake) rows = fake.read("people").filter((r) => r.room === room);
+      else {
+        try {
+          rows = await q((d) => d.from("itda_people").select(this.handReady ? "id,name,c,ord,deleted,hand" : "id,name,c,ord,deleted").eq("room", room));
+        } catch (err) {
+          if (!this.handReady || !/hand/.test(String(err?.message || ""))) throw err;
+          this.handReady = false;
+          return this.people();
+        }
+      }
       return rows.filter((p) => !p.deleted).sort((a, b) => (a.ord || 0) - (b.ord || 0) || String(a.name).localeCompare(String(b.name), "ko"));
     },
     async savePerson(p) {
       const row = { room, id: p.id, name: p.name, c: p.c | 0, ord: p.ord | 0, deleted: !!p.deleted, updated_at: now() };
+      if (this.handReady) row.hand = p.hand === "L" ? "L" : "R";
       if (cfg.fake) return fake.upsert("people", row, ["room", "id"]);
-      await q((d) => d.from("itda_people").upsert(row));
+      try {
+        await q((d) => d.from("itda_people").upsert(row));
+      } catch (err) {
+        if (!this.handReady || !/hand/.test(String(err?.message || ""))) throw err;
+        this.handReady = false;
+        delete row.hand;
+        await q((d) => d.from("itda_people").upsert(row));
+      }
     },
     async runs(who) {
       if (cfg.fake) return fake.read("runs").filter((r) => r.room === room && r.who === who).map((r) => r.data).sort((a, b) => a.t - b.t);

@@ -36,6 +36,8 @@ create table if not exists public.itda_memos (
 );
 
 alter table public.itda_people alter column room set default 'main';
+-- 손잡이(R 오른손잡이 · L 왼손잡이) — 12-16 추가
+alter table public.itda_people add column if not exists hand text not null default 'R';
 alter table public.itda_runs alter column room set default 'main';
 alter table public.itda_memos alter column room set default 'main';
 

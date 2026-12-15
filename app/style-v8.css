@@ -105,3 +105,31 @@
 .cam-find[hidden] { display: none; }
 .cam-hint { margin: -4px 0 0; font-size: 14px; color: #6E6E73; }
 .cam-hint[hidden] { display: none; }
+
+/* v8(12-16): 학습자 설정 — 오른손잡이 · 왼손잡이 */
+.k-hand { flex: none; min-width: 92px; }
+.k-hand:disabled { opacity: 0.75; cursor: default; }
+
+/* ---------- v8(12-16 2차): 실전 연습 — 카메라 화면을 크게 + 손 인식 ---------- */
+.real.v8 .real-main { grid-template-columns: minmax(0, 1.9fr) minmax(300px, 1fr); }
+.real.v8 .real-cam { order: -1; }
+.real.v8 .real-cam-head .seg { display: none; }
+.real.v8 .step-dots { display: none; }
+.real.v8 .real-cam-view video { transform: none; }
+.real.v8[data-mirror="1"] .real-cam-view video { transform: scaleX(-1); }
+.real.v8 .real-step .real-pic { max-height: 34vh; }
+.rh-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+.rh-bar { position: absolute; left: 10px; top: 10px; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; }
+.rh-chip { display: inline-flex; align-items: center; min-height: 30px; padding: 0 12px; border-radius: 999px; background: rgba(29, 29, 31, 0.66); color: #fff; font-size: 15px; font-weight: 800; }
+.rh-chip.d.ok { background: rgba(61, 123, 245, 0.95); }
+.rh-chip.s.ok { background: rgba(242, 92, 154, 0.95); }
+.rh-chip.bad { background: rgba(178, 58, 11, 0.92); }
+.rh-det { position: absolute; left: 50%; bottom: 14px; z-index: 3; transform: translateX(-50%); width: min(92%, 560px); display: flex; flex-direction: column; gap: 6px; padding: 10px 16px 12px; border-radius: 18px; background: rgba(255, 255, 255, 0.94); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2); }
+.rh-det[hidden] { display: none; }
+.rh-det span { font-size: 19px; font-weight: 800; text-align: center; color: #1D1D1F; }
+.rh-det i { display: block; height: 12px; border-radius: 999px; background: #E5E5EA; overflow: hidden; }
+.rh-det b { display: block; height: 100%; width: 0; border-radius: inherit; background: #34C759; transition: width 0.15s linear; }
+.rh-det[data-kind="confirm"] b { background: #FFB300; }
+.rh-det.done { box-shadow: 0 0 0 4px #34C759, 0 6px 20px rgba(0, 0, 0, 0.2); }
+@media (max-width: 900px) { .real.v8 .real-main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.6fr) minmax(0, 1fr); } }
+.real.v8 .real-cam-view video { object-fit: contain; background: #1d1d1f; }

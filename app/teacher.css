@@ -226,9 +226,7 @@ body.helping .help { position: relative; z-index: 6; background: var(--red-bg); 
   .chips { margin-left: 0; }
 }
 
-/* ---------- v8 클라우드(12-16): 반 링크 · 학습자 명단 ---------- */
-#roomBox form { display: flex; gap: 8px; }
-#roomBox input { flex: 1; min-height: 48px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 12px; }
+/* ---------- v8 클라우드(12-16): 로그인 · 학습자 명단 ---------- */
 .dlg { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: rgba(43, 38, 32, 0.4); }
 .dlg-card { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; }
 .dlg-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -241,6 +239,4 @@ body.helping .help { position: relative; z-index: 6; background: var(--red-bg); 
 .dot-btn .dot { width: 24px; height: 24px; border-radius: 50%; background: var(--dot); }
 .pd-add { display: flex; gap: 8px; }
 .pd-add input { flex: 1; min-height: 44px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 12px; font-size: 16px; }
-.ld-row { display: grid; grid-template-columns: 92px 1fr auto; align-items: center; gap: 8px; font-size: 14px; }
-.ld-row input { min-height: 40px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--soft); font-size: 13px; }
 .btn.sure { border-color: var(--red); color: var(--red); }

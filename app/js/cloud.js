@@ -1,15 +1,17 @@
 // v8 클라우드(12-16): 같은 와이파이가 아니어도 학습자 ↔ 선생님 연결 — Supabase(무료)
-// - 반 열쇠(room): 링크 끝의 #room=… (16~40자). 열쇠를 아는 사람만 그 반의 명단 · 기록 · 메모를 읽고 쓴다(서버의 RLS 규칙)
-// - 실시간: Supabase Realtime 방송 채널 itda:<반 열쇠> — 학습자 상태 · 화면 그림, 선생님 명령 · 명단 바뀜 알림
+// - 로그인: 시은님이 Supabase에서 만든 계정(이메일 · 비밀번호)으로만 들어온다(가입 기능은 꺼 둠).
+//   인터넷 주소(github.io 등)로 열면 로그인 화면부터 나온다. 한 번 로그인하면 그 브라우저에서는 계속 유지돼요.
+// - 서버 규칙(RLS): 로그인한 사람만 명단 · 기록 · 메모를 읽고 쓴다. 실시간 채널도 로그인한 사람만(비공개 채널 itda:main)
+// - 실시간: 학습자 상태 · 화면 그림, 선생님 명령 · 명단 바뀜 알림
 // - 저장: itda_people(학습자 명단, 선생님이 만든다) · itda_runs(연습 기록) · itda_memos(선생님 메모)
 // - 설정: js/cloud-config.js 의 window.ITDA_CLOUD = { url, key, site }. 비어 있으면 예전처럼(같은 컴퓨터 · 같은 와이파이)만 쓴다
+// - 파일로 열거나(file://) 내 컴퓨터 서버(localhost · 같은 와이파이)로 열면 로그인 없이 예전처럼 쓴다
 // - 시험용: ITDA_CLOUD.fake = true 면 서버 없이 이 브라우저 안(BroadcastChannel · localStorage)에서 흉내 낸다
 (() => {
   "use strict";
   const cfg = window.ITDA_CLOUD || {};
   const configured = !!(cfg.fake || cfg.url && cfg.key);
-  const ROOM_KEY = "itda.room";
-  const okRoom = (r) => typeof r === "string" && /^[a-z0-9]{16,40}$/.test(r);
+  const ROOM = "main", TOPIC = "itda:main", AUTH_KEY = "itda.auth";
   const get = (k) => {
     try {
       return localStorage.getItem(k);
@@ -19,40 +21,52 @@
   };
   const set = (k, v) => {
     try {
-      // 설정 파일 동기화(persist.js)를 거치지 않게 원래 setItem으로
+      // 설정 파일 동기화(persist.js)를 거치지 않게 원래 함수로
       Storage.prototype.setItem.call(localStorage, k, v);
     } catch {
     }
   };
-  function roomFromText(text) {
-    const s = String(text || "").trim();
-    const m = s.match(/[#?&]room=([a-z0-9]{16,40})/i) || s.match(/^([a-z0-9]{16,40})$/i);
-    return m ? m[1].toLowerCase() : "";
-  }
-  let room = roomFromText(location.hash) || roomFromText(location.search);
-  if (room) set(ROOM_KEY, room);
-  else room = okRoom(get(ROOM_KEY)) ? get(ROOM_KEY) : "";
+  const del = (k) => {
+    try {
+      Storage.prototype.removeItem.call(localStorage, k);
+    } catch {
+    }
+  };
+  del("itda.room");
+  // 파일 · 내 컴퓨터 서버로 연 경우(로그인 없이 예전처럼)
+  const local = location.protocol === "file:" || /^(localhost|127\.|\[::1\]|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
+  const saved = () => {
+    try {
+      return JSON.parse(get(AUTH_KEY) || "null");
+    } catch {
+      return null;
+    }
+  };
+  const signedIn = !!saved();
+  const email = saved()?.user?.email || saved()?.email || "";
+  // 로그인해야 쓸 수 있는 곳: 인터넷 주소로 열었고 서버 설정이 있을 때
+  const locked = configured && !signedIn && (!local || !!cfg.fake);
   // 창(탭)마다 다른 번호: 같은 컴퓨터에서 학습자 화면과 선생님 화면을 함께 열어도 서로의 소식을 받는다
   const dev = Math.random().toString(36).slice(2, 10);
-  const random = (n) => {
-    const a = new Uint8Array(n);
-    crypto.getRandomValues(a);
-    return [...a].map((x) => "abcdefghijkmnpqrstuvwxyz23456789"[x % 32]).join("");
-  };
-  // 링크 바탕 주소(…/app/). cfg.site(예: https://아이디.github.io/저장소/)가 있으면 그걸 쓴다
-  const appBase = (() => {
-    if (cfg.site) return cfg.site.replace(/\/?$/, "/") + "app/";
-    const here = document.currentScript?.src || location.href;
-    return new URL("../", here).href;
-  })();
 
   // ---------- 서버(또는 시험용 흉내) ----------
   let client = null;
   const db = () => client || (client = window.supabase.createClient(cfg.url, cfg.key, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    global: { headers: { "x-itda-room": room } },
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: false,
+      storageKey: AUTH_KEY,
+      storage: { getItem: get, setItem: set, removeItem: del }
+    },
     realtime: { params: { eventsPerSecond: 30 } }
   }));
+  // 로그인이 풀리면(비밀번호를 바꿨을 때 등) 다시 로그인 화면으로
+  if (configured && !cfg.fake && signedIn && window.supabase) {
+    db().auth.onAuthStateChange((ev) => {
+      if (ev === "SIGNED_OUT") location.reload();
+    });
+  }
   const now = () => (/* @__PURE__ */ new Date()).toISOString();
   async function q(build) {
     const { data, error } = await build(db());
@@ -75,6 +89,7 @@
       this.write(t, rows);
     }
   };
+  const room = ROOM;
   const api = {
     // 학습자 명단(선생님이 만든다). 지운 사람은 빼고, 차례대로
     async people() {
@@ -117,14 +132,23 @@
       this.onStatus = () => {
       };
       if (cfg.fake) {
-        this.bc = new BroadcastChannel("itda-fake:" + room);
+        this.bc = new BroadcastChannel("itda-fake:" + TOPIC);
         this.bc.onmessage = (e) => this.emit(e.data);
         setTimeout(() => this.setStatus("on"), 0);
         return;
       }
-      this.ch = db().channel("itda:" + room, { config: { broadcast: { self: false, ack: false } } });
+      // 비공개 채널: 로그인한 사람만 들어올 수 있다(서버 규칙 realtime.messages)
+      this.ch = db().channel(TOPIC, { config: { private: true, broadcast: { self: false, ack: false } } });
       this.ch.on("broadcast", { event: "m" }, ({ payload }) => this.emit(payload));
-      this.ch.subscribe((s) => this.setStatus(s === "SUBSCRIBED" ? "on" : s === "CHANNEL_ERROR" || s === "TIMED_OUT" ? "bad" : s === "CLOSED" ? "off" : "connecting"));
+      (async () => {
+        try {
+          await db().auth.getSession();
+          await db().realtime.setAuth();
+        } catch (err) {
+          console.warn("실시간 로그인 확인 실패", err);
+        }
+        this.ch.subscribe((s) => this.setStatus(s === "SUBSCRIBED" ? "on" : s === "CHANNEL_ERROR" || s === "TIMED_OUT" ? "bad" : s === "CLOSED" ? "off" : "connecting"));
+      })();
     }
     setStatus(s) {
       this.status = s;
@@ -159,37 +183,87 @@
     }
   }
 
+  // ---------- 로그인 ----------
+  async function signIn(mail, password) {
+    if (cfg.fake) {
+      if (!mail || password !== "test1234") throw new Error("bad");
+      set(AUTH_KEY, JSON.stringify({ fake: true, email: mail }));
+      return;
+    }
+    const { error } = await db().auth.signInWithPassword({ email: mail, password });
+    if (error) throw error;
+  }
+  async function signOut() {
+    // 이 브라우저만 로그아웃(같은 계정으로 로그인한 다른 노트북은 그대로)
+    if (!cfg.fake) {
+      try {
+        await db().auth.signOut({ scope: "local" });
+      } catch {
+      }
+    }
+    del(AUTH_KEY);
+    location.reload();
+  }
+  function showGate() {
+    const css = document.createElement("style");
+    css.textContent = `
+@font-face { font-family: "ItdaGate"; src: url("assets/fonts/PretendardVariable.woff2") format("woff2"); font-weight: 100 900; }
+#itdaGate { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 24px; background: #f4efe4; color: #2b2620; font-family: "ItdaGate", "Pretendard", system-ui, sans-serif; }
+#itdaGate form { width: min(400px, 100%); display: flex; flex-direction: column; gap: 12px; padding: 28px 26px; border: 1.5px solid #e4ddcf; border-radius: 20px; background: #fffdf8; }
+#itdaGate h1 { margin: 0; font-size: 26px; }
+#itdaGate p { margin: 0; color: #6f675c; font-size: 15px; line-height: 1.6; }
+#itdaGate label { display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 700; }
+#itdaGate input { min-height: 50px; padding: 0 14px; border: 1.5px solid #e4ddcf; border-radius: 12px; background: #fff; font: inherit; font-size: 17px; font-weight: 500; }
+#itdaGate input:focus { outline: 3px solid #2b2620; outline-offset: 1px; }
+#itdaGate button { min-height: 54px; margin-top: 4px; border: 0; border-radius: 14px; background: #2b2620; color: #fff; font: inherit; font-size: 18px; font-weight: 800; cursor: pointer; }
+#itdaGate button:disabled { opacity: 0.6; cursor: default; }
+#itdaGate .msg { min-height: 1.6em; color: #b3261e; font-size: 15px; }
+html.itda-locked body > *:not(#itdaGate) { visibility: hidden !important; }`;
+    document.head.appendChild(css);
+    document.documentElement.classList.add("itda-locked");
+    const box = document.createElement("div");
+    box.id = "itdaGate";
+    box.innerHTML = `<form autocomplete="on">
+  <h1>설거지 훈련</h1>
+  <p>로그인해 주세요. 한 번 로그인하면 이 브라우저에서는 계속 유지돼요.</p>
+  <label>이메일<input name="email" type="email" autocomplete="username" required></label>
+  <label>비밀번호<input name="password" type="password" autocomplete="current-password" required></label>
+  <button type="submit">로그인</button>
+  <p class="msg" role="status"></p>
+</form>`;
+    document.body.appendChild(box);
+    const form = box.querySelector("form"), msg = box.querySelector(".msg"), btn = box.querySelector("button");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      btn.disabled = true;
+      msg.textContent = "";
+      try {
+        await signIn(form.elements.email.value.trim(), form.elements.password.value);
+        location.reload();
+      } catch (err) {
+        const t = String(err?.message || err);
+        msg.textContent = /invalid|credential|bad/i.test(t) ? "이메일이나 비밀번호가 맞지 않아요." : /fetch|network/i.test(t) ? "인터넷 연결을 확인해 주세요." : "로그인하지 못했어요. 잠시 뒤 다시 해 주세요.";
+        btn.disabled = false;
+      }
+    });
+    setTimeout(() => form.elements.email.focus(), 0);
+  }
+  if (locked) {
+    if (document.body) showGate();
+    else document.addEventListener("DOMContentLoaded", showGate);
+  }
+
   window.ItdaCloud = {
     cfg,
     configured,
-    get room() {
-      return room;
-    },
-    get active() {
-      return configured && okRoom(room);
-    },
+    // 로그인해서 인터넷으로 연결하는 중
+    active: configured && signedIn,
+    // 로그인 화면이 떠 있음(앱은 가려 둔다)
+    locked,
+    email,
     dev,
-    okRoom,
-    roomFromText,
-    newRoom: () => random(20),
-    // 반 바꾸기(열쇠를 저장하고 링크에도 붙인다)
-    setRoom(r) {
-      if (!okRoom(r)) return false;
-      room = r;
-      set(ROOM_KEY, r);
-      client = null;
-      return true;
-    },
-    forget() {
-      room = "";
-      try {
-        localStorage.removeItem(ROOM_KEY);
-      } catch {
-      }
-    },
-    links(r = room) {
-      return { learner: `${appBase}index.html#room=${r}`, teacher: `${appBase}teacher.html#room=${r}` };
-    },
+    signIn,
+    signOut,
     Bus,
     api
   };

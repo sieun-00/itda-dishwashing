@@ -5666,7 +5666,7 @@ var TeacherLink = class {
     this.canvases = {};
   }
   async init() {
-    // v8 클라우드: 반 링크(#room=…)로 열었고 서버 설정이 있으면 인터넷으로 연결한다(같은 와이파이가 아니어도)
+    // v8 클라우드: 로그인했고 서버 설정이 있으면 인터넷으로 연결한다(같은 와이파이가 아니어도)
     if (CLOUD_ON) {
       this.cloud = true;
       this.bus = new ItdaCloud.Bus("learner");
@@ -14674,11 +14674,14 @@ var current = () => {
 link.init().then((s) => {
   const box = $5("#teacherLink");
   if (!s?.ok) {
-    box.textContent = window.ItdaCloud?.configured && /^https:/.test(location.protocol) ? "선생님 화면과 연결하려면 선생님에게 받은 학습자 링크(#room=…)로 열어 주세요." : "선생님 화면은 실행하기 파일로 열었을 때 쓸 수 있어요.";
+    box.textContent = "선생님 화면은 실행하기 파일로 열었을 때 쓸 수 있어요.";
     return;
   }
   if (s.cloud) {
-    box.innerHTML = `인터넷으로 선생님 화면과 연결돼요 · 반 열쇠 끝자리 <b class="code">${ItdaCloud.room.slice(-4)}</b>`;
+    box.innerHTML = `인터넷으로 선생님 화면과 연결돼요${ItdaCloud.email ? ` · 로그인 계정 <b>${escapeHTML(ItdaCloud.email)}</b>` : ""} <button type="button" class="btn-link" id="cloudOut">로그아웃</button>`;
+    $5("#cloudOut").addEventListener("click", () => {
+      if (confirm("이 노트북에서 로그아웃할까요? 다시 쓰려면 이메일과 비밀번호를 넣어야 해요.")) ItdaCloud.signOut();
+    });
     return;
   }
   if (s.local) {
@@ -15423,7 +15426,7 @@ function saveRun(kind, log, done, draft = false) {
     lsSet(`rec.${who}`, JSON.stringify(rec));
     recAt = Date.now();
     if (!draft) lastRun = people.now ? run : null;
-    // v8 클라우드: 반 링크로 열었으면 서버에도 올린다(선생님이 어디서든 본다)
+    // v8 클라우드: 로그인했으면 서버에도 올린다(선생님이 어디서든 본다)
     cloudSaveRun(who, run);
   } catch {
     if (!draft) toast("기록을 저장하지 못했어요. 저장할 자리가 부족해요.", 6e3);

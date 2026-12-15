@@ -85,10 +85,9 @@ var view = "live";
 var tab = null; // 고른 학습자 번호("guest"는 이름 없이)
 var tabTouched = false;
 var GUEST = "guest";
-// v8 클라우드(12-16): 반 링크(#room=…)로 열면 인터넷으로 연결(학습자 노트북 여러 대)
+// v8 클라우드(12-16): 로그인해서 열면 인터넷으로 연결(학습자 노트북 여러 대)
 var CLOUDC = window.ItdaCloud;
 var CLOUD = !!CLOUDC?.active;
-var HOSTED = !LOCAL && !/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
 var devices = /* @__PURE__ */ new Map();
 var curDev = null;
 var cloudPeople = [];
@@ -981,7 +980,7 @@ function startCloud() {
     if (st !== "on") setConn(st === "bad" ? "bad" : "away", st === "bad" ? "서버 연결 안 됨" : "서버에 연결하는 중");
   };
   document.querySelectorAll(".cloud-only").forEach((el) => el.hidden = false);
-  $("#foot").textContent = "인터넷으로 연결돼요(반 링크). 화면과 카메라 그림은 저장하지 않아요. 명단 · 기록 · 메모는 이 반의 서버에 저장돼요.";
+  $("#foot").textContent = `인터넷으로 연결돼요${CLOUDC.email ? ` (로그인 계정 ${CLOUDC.email})` : ""}. 화면과 카메라 그림은 저장하지 않아요. 명단 · 기록 · 메모는 서버에 저장돼요.`;
   showMain();
   setConn("away", "학습자 화면을 기다리는 중");
   loadCloudPeople();
@@ -1008,25 +1007,6 @@ function startCloud() {
   ping();
   setInterval(ping, 2e3);
 }
-// 반 만들기 · 열기(반 링크 없이 인터넷 주소로 연 경우)
-function showRoomSetup() {
-  $("#connect").hidden = true;
-  $("#foot").textContent = "반 링크로 연결하면 같은 와이파이가 아니어도 돼요. 화면과 카메라 그림은 저장하지 않아요. 명단 · 기록 · 메모는 이 반의 서버에 저장돼요.";
-  $("#roomBox").hidden = false;
-  setConn("off", "반을 열어 주세요");
-}
-function openRoom(r) {
-  if (!CLOUDC.setRoom(r)) return false;
-  location.hash = "room=" + r;
-  location.reload();
-  return true;
-}
-$("#newRoom").addEventListener("click", () => openRoom(CLOUDC.newRoom()));
-$("#roomForm").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const r = CLOUDC.roomFromText($("#roomInput").value);
-  if (!r || !openRoom(r)) $("#roomMsg").textContent = "링크를 확인해 주세요. 선생님 링크의 #room= 뒤 글자가 반 열쇠예요.";
-});
 // 학습자 명단(선생님이 만든다)
 var COLORS = 6;
 function paintPeopleDlg() {
@@ -1101,26 +1081,8 @@ $("#pdList").addEventListener("click", (e) => {
     savePerson({ ...p, deleted: true }, `${p.name} 님을 명단에서 뺐어요(기록은 남아요)`);
   }
 });
-$("#linkBtn").addEventListener("click", () => {
-  const l = CLOUDC.links();
-  $("#ldLearner").value = l.learner;
-  $("#ldTeacher").value = l.teacher;
-  $("#ldMsg").textContent = "";
-  $("#linkDlg").hidden = false;
-});
-document.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", async () => {
-  const input = $("#" + b.dataset.copy);
-  input.select();
-  try {
-    await navigator.clipboard.writeText(input.value);
-  } catch {
-    document.execCommand?.("copy");
-  }
-  $("#ldMsg").textContent = "복사했어요";
-}));
-$("#leaveRoom").addEventListener("click", () => {
-  CLOUDC.forget();
-  location.href = location.pathname;
+$("#logoutBtn").addEventListener("click", () => {
+  if (confirm("이 컴퓨터에서 로그아웃할까요? 다시 쓰려면 이메일과 비밀번호를 넣어야 해요.")) CLOUDC.signOut();
 });
 document.querySelectorAll(".dlg").forEach((d) => d.addEventListener("click", (e) => {
   if (e.target === d || e.target.closest("[data-close]")) d.hidden = true;
@@ -1128,8 +1090,10 @@ document.querySelectorAll(".dlg").forEach((d) => d.addEventListener("click", (e)
 
 if (CLOUD) {
   startCloud();
-} else if (CLOUDC?.configured && HOSTED) {
-  showRoomSetup();
+} else if (CLOUDC?.locked) {
+  // 로그인 화면이 떠 있다(로그인하면 다시 열린다)
+  $("#connect").hidden = true;
+  setConn("off", "로그인해 주세요");
 } else if (LOCAL) {
   startLocal();
 } else {

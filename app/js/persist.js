@@ -17,7 +17,7 @@
   }
   const raw = { get: S.getItem, set: S.setItem, del: S.removeItem };
   // rec.<학습자>(학습 기록)은 설정 파일이 아니라 아래 4)에서 따로 저장한다
-  const skip = (k) => k == null || k.startsWith("sync.") || k.startsWith("rec.");
+  const skip = (k) => k == null || k.startsWith("sync.") || k.startsWith("rec.") || k.startsWith("itda.") || k.startsWith("itda-fake:");
   let meta = {};
   try {
     meta = JSON.parse(raw.get.call(ls, META) || "{}") || {};

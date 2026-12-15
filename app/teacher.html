@@ -17,25 +17,13 @@
       <button type="button" data-view="rec" aria-pressed="false">기록 보기</button>
     </div>
     <div class="chips">
-      <!-- v8 클라우드: 반 링크로 연 경우 -->
+      <!-- v8 클라우드: 로그인해서 연 경우 -->
       <button type="button" class="btn small cloud-only" id="peopleBtn" hidden>학습자 명단</button>
-      <button type="button" class="btn small cloud-only" id="linkBtn" hidden>링크</button>
+      <button type="button" class="btn small cloud-only" id="logoutBtn" hidden>로그아웃</button>
       <span class="chip" id="conn" data-state="off">연결 전</span>
       <span class="chip" id="camChip" data-state="off" hidden></span>
     </div>
   </header>
-
-  <!-- v8 클라우드: 같은 와이파이가 아니어도 연결 — 반(링크) 만들기 -->
-  <section class="card connect" id="roomBox" hidden>
-    <h2>반 열기</h2>
-    <p>같은 와이파이가 아니어도, 반 링크를 가진 학습자 노트북과 선생님 화면이 인터넷으로 연결돼요.</p>
-    <button type="button" class="btn dark" id="newRoom">새 반 만들기</button>
-    <form id="roomForm">
-      <input id="roomInput" autocomplete="off" placeholder="받은 선생님 링크 붙여 넣기" aria-label="선생님 링크 또는 반 열쇠" style="width:100%;letter-spacing:0;font-size:15px;text-align:left">
-      <button type="submit" class="btn">열기</button>
-    </form>
-    <p class="msg" id="roomMsg" role="status"></p>
-  </section>
 
   <section class="card connect" id="connect">
     <h2>학습자 노트북과 연결하기</h2>
@@ -203,16 +191,6 @@
         <button type="submit" class="btn dark">추가</button>
       </form>
       <p class="msg" id="pdMsg" role="status"></p>
-    </section>
-  </div>
-  <div class="dlg" id="linkDlg" hidden role="dialog" aria-modal="true" aria-labelledby="ldTitle">
-    <section class="card dlg-card">
-      <div class="dlg-head"><h2 id="ldTitle">이 반의 링크</h2><button type="button" class="btn small" data-close>닫기</button></div>
-      <div class="ld-row"><b>학습자 노트북</b><input id="ldLearner" readonly><button type="button" class="btn small" data-copy="ldLearner">복사</button></div>
-      <div class="ld-row"><b>선생님 화면</b><input id="ldTeacher" readonly><button type="button" class="btn small" data-copy="ldTeacher">복사</button></div>
-      <p class="sub">학습자 노트북에서는 학습자 링크를 한 번 열면 다음부터 이 반으로 연결돼요. 이 링크를 가진 사람은 이 반의 명단 · 기록을 볼 수 있으니 팀 안에서만 나눠 주세요.</p>
-      <p class="msg" id="ldMsg" role="status"></p>
-      <button type="button" class="link" id="leaveRoom">이 컴퓨터에서 반 연결 끊기</button>
     </section>
   </div>
 

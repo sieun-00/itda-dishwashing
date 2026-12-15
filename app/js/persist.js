@@ -125,7 +125,8 @@
   };
   const joinRec = (a, b) => {
     const del = [...new Set([...a.del, ...b.del])], m = new Map(), mm = new Map();
-    for (const r of [...a.list, ...b.list]) if (r && r.t && !del.includes(r.t)) m.set(r.t, r);
+    const ver = (r) => Math.max(r.end || 0, r.u || 0);
+    for (const r of [...a.list, ...b.list]) if (r && r.t && !del.includes(r.t) && (!m.has(r.t) || ver(r) >= ver(m.get(r.t)))) m.set(r.t, r);
     for (const x of [...a.memo, ...b.memo]) {
       if (!x || !x.id) continue;
       const o = mm.get(x.id);

@@ -25,7 +25,7 @@ FAILS = {}  # 선생님 연결 번호를 틀린 횟수(주소별)
 # v8(12-15): 설정 파일(../app-settings.json)과 학습자별 기록(../learner-records/<번호>.json) — serve.ps1과 같게
 SETTINGS_FILE = os.path.normpath(os.path.join(ROOT, '..', 'app-settings.json'))
 RECORDS_DIR = os.path.normpath(os.path.join(ROOT, '..', 'learner-records'))
-COMMANDS = ('skip', 'skipTo', 'confirm', 'ack', 'say', 'memo', 'learner')
+COMMANDS = ('skip', 'skipTo', 'confirm', 'ack', 'say', 'memo', 'learner', 'runEdit')
 PORT = 5174
 
 

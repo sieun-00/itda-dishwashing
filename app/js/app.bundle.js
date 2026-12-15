@@ -602,7 +602,7 @@ var HandInput = class {
     const vw = v.videoWidth, vh = v.videoHeight;
     const labels = res.handedness || res.handednesses || [];
     let dets = (res.landmarks || []).map((lm, i) => {
-      const px = lm.map((q) => ({ x: (1 - q.x) * vw, y: q.y * vh }));
+      const px = lm.map((q) => ({ x: (this.noMirror ? q.x : 1 - q.x) * vw, y: q.y * vh }));
       let cx = 0, cy = 0;
       for (const j of [0, 5, 9, 13, 17]) {
         cx += px[j].x;
@@ -627,6 +627,7 @@ var HandInput = class {
       const d = assign[side];
       if (!d) {
         h3.lost = now - h3.lastSeen > 250;
+        if (h3.lost) h3.thumb = false;
         if (now - h3.lastSeen > LOST_GRACE) {
           h3.present = false;
           h3.vx = h3.vy = 0;
@@ -715,15 +716,27 @@ var HandInput = class {
         h3.orientVotes = 0;
       }
     } else h3.orientVotes = 0;
+    // v8(12-16 3차): 엄지 척 — 네 손가락은 접고, 엄지는 위로 쭉(실전 연습: 한 손 = 다 했어요, 두 손 3초 = 선생님 부르기)
+    const thumbUp = curled >= 3 && p[4].y < p[3].y && p[3].y < p[2].y && p[2].y - p[4].y > palmPx * 0.45 && p[4].y < p[5].y - palmPx * 0.15;
+    if (thumbUp !== !!h3.thumb) {
+      h3.thumbVotes = (h3.thumbVotes || 0) + 1;
+      if (h3.thumbVotes >= 3) {
+        h3.thumb = thumbUp;
+        h3.thumbVotes = 0;
+      }
+    } else h3.thumbVotes = 0;
   }
   // 오른쪽 아래 작은 카메라 화면
   drawPreview(canvas2) {
     const ctx2 = canvas2.getContext("2d");
     const cw = canvas2.width, ch = canvas2.height;
     if (!this.camReady || !this.video) return;
+    const fx = (x) => this.noMirror ? x * cw : (1 - x) * cw;
     ctx2.save();
-    ctx2.translate(cw, 0);
-    ctx2.scale(-1, 1);
+    if (!this.noMirror) {
+      ctx2.translate(cw, 0);
+      ctx2.scale(-1, 1);
+    }
     ctx2.drawImage(this.video, 0, 0, cw, ch);
     ctx2.restore();
     ctx2.lineWidth = 2;
@@ -731,14 +744,14 @@ var HandInput = class {
       ctx2.strokeStyle = "rgba(255,214,40,0.9)";
       for (const [a, b] of BONES) {
         ctx2.beginPath();
-        ctx2.moveTo((1 - lm[a].x) * cw, lm[a].y * ch);
-        ctx2.lineTo((1 - lm[b].x) * cw, lm[b].y * ch);
+        ctx2.moveTo(fx(lm[a].x), lm[a].y * ch);
+        ctx2.lineTo(fx(lm[b].x), lm[b].y * ch);
         ctx2.stroke();
       }
       ctx2.fillStyle = "#ff5c9a";
       for (const q of lm) {
         ctx2.beginPath();
-        ctx2.arc((1 - q.x) * cw, q.y * ch, 2.5, 0, Math.PI * 2);
+        ctx2.arc(fx(q.x), q.y * ch, 2.5, 0, Math.PI * 2);
         ctx2.fill();
       }
     }
@@ -3294,7 +3307,7 @@ var Flow = class {
       progress: this.st?.progress ?? null,
       confirming: this.confirming ? { t: Math.round(this.confirming.t), nod: this.nodAvailable, status: this.nodAvailable ? this.nod.statusText || "" : "" } : null,
       helpPending: this.helpPending,
-      check: this.checker?.active ? { state: this.checker.state, live: this.checker.liveText || "" } : null,
+      check: this.realMode ? this.rcSnap() : this.checker?.active ? { state: this.checker.state, live: this.checker.liveText || "" } : null,
       events: this.log.events.slice(-30),
       checks: this.log.checks || [],
       counts: {
@@ -4570,6 +4583,9 @@ var Game = class extends Flow {
     this.settings = settings2;
     this.mode = mode;
     this.touch = mode === "touch";
+    // v8(12-16 3차): 실전 연습도 같은 화면으로 한다(진짜 설거지 + 엄지 척으로 다음 단계)
+    this.realMode = settings2.practice === "real";
+    this.task = this.realMode ? "real" : "dish";
     this.dishes = DISH_TYPES.slice(0, settings2.dishCount).map((d, i) => new Dish(i, d, G.dishHome[i]));
     this.sponge = { held: false, soap: false, foam: 0, squeeze: 0, wet: 0 };
     this.water = 0;
@@ -4584,7 +4600,8 @@ var Game = class extends Flow {
     this.errorsInRow = {};
     this.log = {
       version: "v5.1",
-      practice: "virtual",
+      practice: this.realMode ? "real" : "virtual",
+      game: 1,
       startedAt: (/* @__PURE__ */ new Date()).toISOString(),
       mode,
       settings: { dishCount: settings2.dishCount, scrubSec: settings2.scrubSec, check: !!settings2.check, speed: settings2.speed || "normal" },
@@ -4593,6 +4610,7 @@ var Game = class extends Flow {
       checks: []
     };
     this.initFlow(settings2);
+    if (this.realMode) this.realBegin();
     this.steps = this.buildSteps();
     this.index = -1;
     this.finished = false;
@@ -4824,7 +4842,7 @@ var Game = class extends Flow {
     });
     s.push(this.leverStep("waterOff", "finish", "수도 손잡이를 누른 채 아래로 내려서 물을 잠가요.", 1, "L"));
     s.push(this.spongeBackStep());
-    return this.camTexts(s);
+    return this.realMode ? this.realSteps(this.camTexts(s)) : this.camTexts(s);
   }
   // v8(12-16): 카메라(내 손)로 할 때 하는 말 — 어느 손으로 무엇을 하는지 함께 말한다(왼손잡이면 손이 바뀐다)
   camTexts(steps) {
@@ -5099,6 +5117,7 @@ var Game = class extends Flow {
   // ---------- 그릇 확인(카메라 · 시험판) ----------
   // 다 헹군 그릇을 카메라에 보여 준다. 지금은 손 모양으로 대신 시험한다(check.js 참고)
   checkStep(d) {
+    if (this.realMode) return this.realCheckStep(d);
     return {
       id: "check",
       stage: "check",
@@ -5408,7 +5427,9 @@ var Game = class extends Flow {
     }
     const step = this.steps[this.index];
     this.st.elapsed += dt;
-    if (this.confirming) {
+    if (this.realMode) {
+      this.realTick(step, hands2, dt);
+    } else if (this.confirming) {
       this.updateConfirm(dt);
     } else if (this.cool > 0) {
       this.cool -= dt;
@@ -6383,6 +6404,472 @@ var RealHands = class {
     ctx.globalAlpha = 1;
   }
 };
+
+// ---------- v8(12-16 3차): 실전 연습 — 과정 연습과 같은 가상 싱크대 화면 + 손 인식 ----------
+// 고무장갑을 끼고 진짜 설거지를 하면서 화면을 본다. 손 동작을 꼭 맞히지 않아도 된다.
+//   - 한 손 엄지 척(1초) = 다 했어요 → 다음 단계
+//   - 두 손 엄지 척(3초) = 선생님 부르기(도와줘요)
+//   - 닦기 · 헹구기는 손을 움직이면 화면 속 그릇도 깨끗해진다(보여 주기만, 넘어가는 건 엄지 척)
+//   - 그릇 확인: 가운데에 카메라 창이 뜬다. 그릇을 흰 상자 안에 들고 2초 가만히 있으면 그릇 판별 모델이 본다
+var REAL_GAME_STAGES = [
+  { id: "pre", label: "음식물 씻기" },
+  { id: "sponge", label: "수세미 준비" },
+  { id: "scrub", label: "닦기" },
+  { id: "rinse", label: "헹구기" },
+  { id: "check", label: "그릇 확인" },
+  { id: "finish", label: "정리" }
+];
+STEP_LABEL.gloves = "고무장갑 끼기";
+// 엄지 척을 얼마나 보여 줘야 하는지(초) · 그릇을 얼마나 가만히 들고 있어야 하는지(초)
+var RT = { one: 1, both: 3, still: 2, gloves: 1.5 };
+// 손을 움직이면 화면 속 그릇이 깨끗해지는 단계: 어느 손 · 몇 초 움직이면 다 됐다고 알려 줄지
+var REAL_WORK = { "scrub-in": ["R", 0], "scrub-out": ["R", 0], "rinse-in": ["L", 3], "rinse-out": ["L", 3], prewash: ["L", 3], wetSponge: ["R", 1.5], squeeze: ["R", 2], spongeWash: ["R", 3] };
+Object.assign(Game.prototype, {
+  // 실전 연습 단계: 과정 연습과 같은 순서에 '고무장갑 끼기'를 앞에 넣고, 안내를 진짜 동작으로 바꾼다
+  realSteps(steps) {
+    const D = this.lefty ? "오른손" : "왼손", S = this.lefty ? "왼손" : "오른손";
+    steps.unshift({ id: "gloves", stage: "pre", hand: null, say: () => "", hint: "" });
+    let firstGrab = true;
+    steps.forEach((st, i) => {
+      if (st.redo || st.id === "check") return;
+      const n = st.dish != null ? this.dishes[st.dish].name : "그릇", nObj = josa2(n, "을", "를"), H = st.hand === "L" ? D : S, nx = steps[i + 1]?.id;
+      // 처음 세 단계만 '엄지 척'을 말로도 알려 준다(그다음은 화면 아래 안내를 본다)
+      const tail = i < 3 ? " 다 하면 카메라에 엄지 척을 보여 줘요." : "";
+      const set = (say, hint) => {
+        st.say = () => say + tail;
+        st.hint = hint;
+        st.real = true;
+      };
+      switch (st.id) {
+        case "gloves":
+          set("오늘은 진짜 싱크대에서 설거지를 해요. 고무장갑을 끼고, 두 손을 카메라에 보여 줘요.", "고무장갑을 두 손에 끼고, 두 손을 카메라에 보여 줘요.");
+          st.say = () => "오늘은 진짜 싱크대에서 설거지를 해요. 고무장갑을 끼고, 두 손을 카메라에 보여 줘요.";
+          break;
+        case "waterOn":
+          set(st.stage === "pre" ? `${H}으로 수도 손잡이를 올려서 물을 틀어요.` : `이제 거품을 헹궈요. ${H}으로 수도 손잡이를 올려서 물을 틀어요.`, "수도 손잡이를 천천히 올려요. 물이 너무 뜨겁지 않은지 손등으로 확인해요.");
+          break;
+        case "waterOff":
+          set(`${H}으로 수도 손잡이를 내려서 물을 잠가요.`, "수도 손잡이를 아래로 꾹 내려요. 물이 멈췄는지 봐요.");
+          break;
+        case "grabPre":
+          set(firstGrab ? `음식물이 묻은 ${nObj} ${D}으로 잡아요.` : `이번에는 ${nObj} ${D}으로 잡아요.`, `${D}으로 그릇 가장자리를 꼭 잡아요.`);
+          firstGrab = false;
+          break;
+        case "prewash":
+          set(`${nObj} 물줄기 아래에 대고 음식물을 씻어 내요.`, "그릇을 천천히 돌려 가며 물에 대요. 큰 음식물이 다 떨어질 때까지 해요.");
+          break;
+        case "putDown":
+          set(st.stage === "scrub" ? "다 닦았어요! 그릇을 개수대에 살짝 내려놓아요." : "그릇을 개수대에 살짝 내려놓아요.", "그릇을 개수대 바닥에 살짝 내려놓아요.");
+          break;
+        case "sponge":
+          set(st.stage === "finish" ? `이제 수세미를 씻어요. ${S}으로 수세미를 집어요.` : `${S}으로 수세미를 집어요.`, "수세미를 손바닥에 쥐어요.");
+          break;
+        case "wetSponge":
+          set("수세미를 물줄기 아래에 대고 물을 묻혀요.", "수세미가 촉촉해질 때까지 물에 대요.");
+          break;
+        case "soap":
+          set(`수세미를 세제 펌프 아래에 대고, ${D}으로 펌프를 한 번 꾹 눌러요.`, "세제는 한 번만 눌러요. 수세미에 세제가 묻었는지 봐요.");
+          break;
+        case "squeeze":
+          set("수세미를 쥐었다 폈다 해서 거품을 내요.", "수세미를 조물조물 해서 거품이 생기게 해요.");
+          break;
+        case "grabWash":
+        case "grabRinse":
+          set(`${D}으로 ${nObj} 들어요.`, `${D}으로 그릇 가장자리를 꼭 잡아요.`);
+          break;
+        case "scrub-in":
+          set(`${S}의 수세미로 ${n} 안쪽을 빙글빙글 닦아요.`, "가장자리와 바닥까지 꼼꼼히 닦아요.");
+          break;
+        case "scrub-out":
+          set("이번에는 그릇 바깥쪽과 바닥을 닦아요.", "그릇 바닥의 동그란 굽도 닦아요.");
+          break;
+        case "flip":
+          set(st.stage === "scrub" ? "그릇을 뒤집어요." : nx === "rinse-out" ? "그릇을 뒤집어서 바깥쪽부터 헹궈요." : "다시 뒤집어서 안쪽도 헹궈요.", "그릇을 꼭 잡고 손목을 돌려서 뒤집어요.");
+          break;
+        case "rinse-out":
+          set("그릇을 물줄기 아래에서 천천히 돌려서 바깥쪽 거품을 씻어 내요.", "거품이 다 없어질 때까지 헹궈요.");
+          break;
+        case "rinse-in":
+          set("안쪽 거품도 물줄기 아래에서 씻어 내요.", "그릇 안쪽에 물이 골고루 닿게 해요.");
+          break;
+        case "toRack":
+          set("그릇을 건조대에 엎어 놓아요.", "그릇을 뒤집어서 건조대 위에 살짝 놓아요.");
+          break;
+        case "spongeBack":
+          set(st.stage === "scrub" ? "수세미를 잠깐 바구니에 내려놓아요." : "마지막이에요. 수세미를 바구니에 넣어요.", "수세미를 바구니에 내려놓아요.");
+          break;
+        case "spongeWash":
+          set("수세미를 물줄기 아래에서 조물조물 헹궈요.", "거품이 다 빠질 때까지 헹궈요.");
+          break;
+        case "wring":
+          set("수세미를 꽉 쥐어서 물기를 짜요.", "물이 안 떨어질 때까지 꽉 쥐어요.");
+          break;
+      }
+    });
+    return steps;
+  },
+  realBegin() {
+    this.rs = { one: 0, both: 0, oneBlock: true, bothBlock: false, none: 0, p: 0, work: 0, workSaid: false, nagAt: 25, last: {}, idx: -1 };
+    this.rc = null;
+    window.DishCheckModel?.load()?.catch?.(() => {
+    });
+  },
+  // 매 프레임(실전 연습): 엄지 척 · 두 손 엄지 척 · 손 움직임 · 그릇 확인
+  realTick(step, h, dt0) {
+    const rs = this.rs;
+    // 엄지 척 · 가만히 들기는 실제 시간으로 잰다(느린 노트북에서 화면이 덜 그려져도 1초는 1초)
+    const now = performance.now(), dt = Math.min(0.25, Math.max(0, rs.at ? (now - rs.at) / 1e3 : dt0));
+    rs.at = now;
+    if (rs.idx !== this.index) {
+      // 새 단계: 앞 단계에서 든 엄지로 바로 넘어가지 않게 한 번 내렸다가 다시 들어야 한다
+      rs.idx = this.index;
+      rs.one = 0;
+      rs.oneBlock = true;
+      rs.p = 0;
+      rs.work = 0;
+      rs.workSaid = false;
+      rs.nagAt = 25;
+      if (step?.id !== "check") this.rcClose();
+    }
+    const up = (x) => x.present && !x.lost && !!x.thumb;
+    const tL = up(h.L), tR = up(h.R), both = tL && tR;
+    if (!tL && !tR) {
+      rs.none += dt;
+      if (rs.none > 0.15) rs.oneBlock = false;
+    } else rs.none = 0;
+    if (!both) rs.bothBlock = false;
+    // 두 손 엄지 척 3초 → 선생님 부르기
+    rs.both = both && !rs.bothBlock ? rs.both + dt : Math.max(0, rs.both - dt * 2);
+    if (rs.both >= RT.both) {
+      rs.both = 0;
+      rs.bothBlock = true;
+      rs.one = 0;
+      this.requestHelp("thumbs");
+    }
+    // 한 손 엄지 척 1초 → 다 했어요(두 손이면 세지 않는다)
+    rs.one = both ? 0 : (tL || tR) && !rs.oneBlock ? rs.one + dt : Math.max(0, rs.one - dt * 3);
+    for (const side of ["L", "R"]) {
+      const x = h[side], l = rs.last[side];
+      x.realSpeed = x.present && l ? Math.hypot(x.x - l.x, x.y - l.y) / Math.max(dt, 1e-3) : 0;
+      rs.last[side] = x.present ? { x: x.x, y: x.y } : null;
+    }
+    if (!step) return;
+    if (step.id === "check") return this.rcTick(step, h, dt);
+    if (this.cool > 0) {
+      this.cool -= dt0;
+      return;
+    }
+    if (step.id === "gloves") {
+      rs.p = h.L.present && h.R.present ? rs.p + dt : Math.max(0, rs.p - dt);
+      this.st.progress = Math.min(1, rs.p / RT.gloves);
+      if (rs.p >= RT.gloves) return this.realDone(step, "hands");
+    }
+    if (REAL_WORK[step.id]) this.realWork(step, h, dt);
+    if (rs.one >= RT.one) {
+      rs.one = 0;
+      rs.oneBlock = true;
+      return this.realDone(step, "thumb");
+    }
+    // 오래 걸리면 한 번 더 알려 준다(도움 받음으로 세지 않는다)
+    if (this.st.elapsed > rs.nagAt) {
+      rs.nagAt = this.st.elapsed + 30;
+      this.event("nag");
+      this.teacher.say(`${this.text(step, "hint")} 다 했으면 엄지 척을 보여 줘요.`, "help");
+    }
+  },
+  realDone(step, by) {
+    this.lastConfirm = { by, secs: Math.round(this.st.elapsed * 10) / 10 };
+    this.event("confirm", { by, secs: this.lastConfirm.secs });
+    this.forceComplete(step);
+  },
+  // 닦기 · 헹구기: 그 손이 움직이는 동안 화면 속 그릇도 닦이고 헹궈진다
+  realWork(step, h, dt) {
+    const rs = this.rs, [side, need0] = REAL_WORK[step.id], x = h[side];
+    const need = need0 || Math.max(3, this.settings.scrubSec || 6);
+    const moving = x.present && !x.lost && x.realSpeed > 70 && x.realSpeed < 4e3;
+    if (moving) rs.work += dt;
+    this.st.progress = Math.min(1, rs.work / need);
+    const d = step.dish != null ? this.dishes[step.dish] : null;
+    if (moving && d) {
+      if (step.id.startsWith("scrub")) {
+        for (let k = 0; k < 2; k++) d.scrub(Math.random() * 1.6 - 0.8, Math.random() * 1.6 - 0.8, true);
+        d.fadeStain(d.side, dt * 0.6);
+        this.scrubAt = performance.now();
+        if (Math.random() < 0.15) this.fx.bubble(d.x, d.y - 20, 3);
+      } else if (step.id.startsWith("rinse")) {
+        d.fadeFoam(d.side, dt * 0.9);
+        if (Math.random() < 0.3) this.fx.drop(d.x + (Math.random() - 0.5) * 60, d.y - 30, 2);
+      } else if (step.id === "prewash") {
+        d.fadeFood?.(dt * 0.7);
+        if (Math.random() < 0.3) this.fx.drop(d.x, d.y - 30, 2);
+      } else if (step.id === "squeeze") {
+        this.sponge.foam = Math.min(1, Math.max(this.sponge.foam, 0.25 + this.st.progress * 0.75));
+        if (Math.random() < 0.2) this.fx.bubble(this.rEff.x, this.rEff.y - 20, 4);
+      }
+    } else if (moving && step.id === "squeeze") {
+      this.sponge.foam = Math.min(1, Math.max(this.sponge.foam, 0.25 + this.st.progress * 0.75));
+    }
+    if (!rs.workSaid && rs.work >= need) {
+      rs.workSaid = true;
+      chime("tick");
+      this.teacher.say("잘했어요! 다 했으면 엄지 척을 보여 줘요.", "happy");
+    }
+  },
+  // ---------- 그릇 확인(실전): 가운데 카메라 창 ----------
+  realCheckStep(d) {
+    return {
+      id: "check",
+      stage: "check",
+      dish: d.index,
+      hand: null,
+      anchorAt: CHECK_AT,
+      say: () => {
+        const again = (this.attempts[d.index] || 0) > 1;
+        return `${again ? "다시 " : ""}${josa2(d.name, "을", "를")} 확인해요. 그릇 안쪽을 카메라 가까이 들어서 흰 상자 안에 비춰요. 2초 동안 가만히 있어요.`;
+      },
+      hint: "그릇을 흰 상자 안에 크게 비추고 가만히 있어요.",
+      enter: (st) => {
+        this.attempts[d.index] = (this.attempts[d.index] || 0) + 1;
+        st.attempt = this.attempts[d.index];
+        if (d.side !== "in") d.flip();
+        this.rcOpen(d, st);
+      },
+      update: () => false
+    };
+  },
+  // 그릇 확인 결과에 맞게 다시 할 단계(음식물: 다시 닦기 → 헹구기 → 확인 · 거품: 다시 헹구기 → 확인)
+  realRedo(d, kind) {
+    const S = this.lefty ? "왼손" : "오른손";
+    const out = [];
+    if (kind === "food") {
+      d.addStain("in", "food");
+      out.push({ id: "scrub-in", stage: "scrub", dish: d.index, hand: "R", redo: true, real: true, say: () => `수세미를 다시 집고, ${S}의 수세미로 음식물이 남은 곳을 닦아요.`, hint: "음식물이 남은 곳을 수세미로 빙글빙글 문질러요.", enter: () => {
+        this.sponge.held = true;
+        this.sponge.foam = Math.max(this.sponge.foam, 0.6);
+      } });
+    } else d.addFoam("in");
+    out.push({ id: "rinse-in", stage: "rinse", dish: d.index, hand: "L", redo: true, real: true, say: () => kind === "food" ? "다 닦았으면 수세미를 내려놓고, 물줄기 아래에서 거품을 헹궈요." : "거품이 남은 곳을 물줄기 아래에서 다시 헹궈요.", hint: "거품이 하나도 안 남게 물줄기 아래에서 헹궈요.", enter: () => {
+      this.sponge.held = false;
+      this.water = 1;
+    } });
+    out.push(this.realCheckStep(d));
+    return out;
+  },
+  rcOpen(d, st) {
+    const M = window.DishCheckModel;
+    if (M && !M.ready && !M.loading) M.load()?.catch?.(() => {
+    });
+    this.rc = { d, st, state: "wait", still: 0, base: null, prev: null, baseAt: performance.now() + 500, sampleAt: 0, motion: 0, present: false, needMove: false, moveSince: 0, tries: 0, unsure: 0, p: null, result: null, timer: 0, t: 0, live: "" };
+    this.ui.realCheck?.(true);
+  },
+  rcClose() {
+    if (!this.rc) return;
+    clearTimeout(this.rc.timer);
+    this.rc = null;
+    this.ui.realCheck?.(false);
+  },
+  // 모델로 볼 수 있는지: model · loading(받는 중) · none(못 씀 → 눈으로 보고 엄지 척)
+  rcMode() {
+    const M = window.DishCheckModel;
+    if (!M) return "none";
+    if (M.ready) return "model";
+    return M.loading ? "loading" : "none";
+  },
+  // 흰 상자 안을 작게(24x24 회색) 줄여서 앞 장면과 얼마나 다른지 본다
+  rcSample() {
+    const v = input?.video;
+    if (!v || !v.videoWidth) return null;
+    const c = this.rcCv || (this.rcCv = Object.assign(document.createElement("canvas"), { width: 24, height: 24 }));
+    const x = c.getContext("2d", { willReadFrequently: true });
+    const w = v.videoWidth, hh = v.videoHeight, s = Math.min(w, hh) * (window.DishCheckModel?.GUIDE || 0.8);
+    x.drawImage(v, (w - s) / 2, (hh - s) / 2, s, s, 0, 0, 24, 24);
+    const d = x.getImageData(0, 0, 24, 24).data, g = new Float32Array(576);
+    for (let i = 0, j = 0; i < d.length; i += 4, j++) g[j] = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+    return g;
+  },
+  rcTick(step, h, dt) {
+    const rc = this.rc;
+    if (!rc) return;
+    rc.t += dt;
+    const now = performance.now();
+    if (now >= rc.sampleAt) {
+      rc.sampleAt = now + 90;
+      const g = this.rcSample();
+      if (g) {
+        const diff = (a) => {
+          let s = 0;
+          for (let i = 0; i < g.length; i++) s += Math.abs(g[i] - a[i]);
+          return s / g.length;
+        };
+        rc.motion = rc.prev ? diff(rc.prev) : 99;
+        rc.prev = g;
+        if (!rc.base && now >= rc.baseAt) rc.base = g;
+        // 그릇이 상자 안에 들어왔는지: 처음 장면과 달라졌거나, 손이 상자 가까이 있다
+        const v = input.video, w = v.videoWidth, hh = v.videoHeight, s = Math.min(w, hh) * 0.8, mx = (w - s) / 2 / w - 0.08, my = (hh - s) / 2 / hh - 0.08;
+        const handIn = (input.raw || []).some((lm) => lm[9] && lm[9].x > mx && lm[9].x < 1 - mx && lm[9].y > my && lm[9].y < 1 - my);
+        rc.present = handIn || !!rc.base && diff(rc.base) > 14;
+      }
+    }
+    const mode = this.rcMode();
+    if (rc.state === "wait") {
+      if (rc.needMove) {
+        rc.moveSince += dt;
+        if (rc.motion > 10 || rc.moveSince > 4) rc.needMove = false;
+      }
+      const still = rc.present && rc.motion < 7 && !rc.needMove;
+      rc.still = still ? rc.still + dt : Math.max(0, rc.still - dt * 3);
+      // 모델을 못 쓰거나, 여러 번 잘 안 보이면 눈으로 살펴보고 엄지 척으로 넘어간다
+      if ((mode === "none" || rc.unsure >= 2) && this.rs.one >= RT.one) {
+        this.rs.one = 0;
+        this.rs.oneBlock = true;
+        return this.rcPass("manual");
+      }
+      if (mode === "model" && rc.still >= RT.still) this.rcRun();
+    }
+  },
+  async rcRun() {
+    const rc = this.rc;
+    rc.state = "busy";
+    rc.still = 0;
+    let res;
+    try {
+      res = await window.DishCheckModel.check(input.video, 3, 150);
+    } catch (err) {
+      console.warn("그릇 판별 실패", err);
+      if (this.rc !== rc) return;
+      rc.state = "wait";
+      rc.unsure = 2;
+      this.teacher.say("확인하지 못했어요. 눈으로 살펴보고 깨끗하면 엄지 척을 해요.", "help");
+      return;
+    }
+    if (this.rc !== rc || this.finished) return;
+    rc.tries++;
+    rc.p = res.p;
+    rc.result = res.result;
+    rc.state = "result";
+    const d = rc.d, pc = res.p.map((v) => Math.round(v * 100));
+    const TEXT = { clean: `깨끗해요 (${pc[0]}%)`, food: `음식물이 남았어요 (${pc[1]}%)`, bubble: `거품이 남았어요 (${pc[2]}%)`, unsure: `잘 안 보여요 (깨끗 ${pc[0]} · 음식물 ${pc[1]} · 거품 ${pc[2]}%)` };
+    this.event("check", { result: res.result, p: pc, text: `${d.name} · ${TEXT[res.result]}`, n: rc.tries });
+    const entry = { dish: d.name, attempt: rc.st.attempt, result: res.result === "clean" ? "pass" : res.result === "unsure" ? "unsure" : "error", problem: res.result === "food" ? "food" : res.result === "bubble" ? "foam" : null, p: pc, at: this.secs() };
+    if (res.result === "clean") {
+      this.log.checks.push(entry);
+      this.errorsInRow[d.index] = 0;
+      chime("ok");
+      this.teacher.say("깨끗해요! 잘 헹궜어요.", "happy");
+      rc.timer = setTimeout(() => this.rc === rc && this.rcPass("model"), 2400);
+      return;
+    }
+    if (res.result === "unsure") {
+      rc.unsure++;
+      this.teacher.say(rc.unsure >= 2 ? "잘 안 보여요. 그릇을 상자 안에 크게, 밝게 비춰 봐요. 눈으로 봐서 깨끗하면 엄지 척을 해도 돼요." : "잘 안 보여요. 그릇을 흰 상자 안에 크게, 밝게 비추고 가만히 있어요.", "help");
+      rc.timer = setTimeout(() => {
+        if (this.rc !== rc) return;
+        rc.state = "wait";
+        rc.needMove = true;
+        rc.moveSince = 0;
+      }, 2200);
+      return;
+    }
+    this.log.checks.push(entry);
+    this.helped.check = true;
+    const row = (this.errorsInRow[d.index] || 0) + 1;
+    this.errorsInRow[d.index] = row;
+    if (row >= TEACHER_AFTER) {
+      entry.teacherCalled = true;
+      this.errorsInRow[d.index] = 0;
+      this.teacher.say(`${res.result === "food" ? "음식물이 남았어요" : "거품이 남았어요"}. 여러 번 어려웠으니 선생님을 불렀어요. 선생님과 같이 확인해요.`, "help");
+      this.ui.teacherCall?.(d.name);
+      this.requestHelp("check");
+      rc.timer = setTimeout(() => this.rc === rc && this.rcPass("teacher"), 3500);
+      return;
+    }
+    this.teacher.say(res.result === "food" ? "음식물이 남았어요. 수세미로 다시 닦아요." : "거품이 남았어요. 물에 다시 헹궈요.", "help");
+    rc.timer = setTimeout(() => {
+      if (this.rc !== rc) return;
+      this.rcClose();
+      this.steps.splice(this.index + 1, 0, ...this.realRedo(d, res.result));
+      this.steps[this.index].praiseText = "다시 해 봐요.";
+      this.lastConfirm = { by: "check", secs: Math.round(this.st.elapsed * 10) / 10 };
+      this.next();
+    }, 2800);
+  },
+  // 그릇 확인을 마치고 다음 단계로(model: 깨끗하다고 봄 · manual: 눈으로 보고 엄지 척 · teacher: 선생님과 함께)
+  rcPass(by) {
+    const rc = this.rc, step = this.steps[this.index];
+    if (!rc || step?.id !== "check") return;
+    if (by !== "model") this.log.checks.push({ dish: rc.d.name, attempt: rc.st.attempt, result: by === "manual" ? "manual" : "teacher", problem: null, at: this.secs() });
+    this.errorsInRow[rc.d.index] = 0;
+    this.rcClose();
+    step.praiseText = by === "model" ? "깨끗해요!" : "좋아요!";
+    this.lastConfirm = { by: by === "manual" ? "thumb" : "check", secs: Math.round(this.st.elapsed * 10) / 10 };
+    this.event("confirm", { by: this.lastConfirm.by, secs: this.lastConfirm.secs });
+    chime("ok");
+    this.next();
+  },
+  // 선생님 화면에 보낼 그릇 확인 상태
+  rcSnap() {
+    const rc = this.rc;
+    if (!rc) return null;
+    const pc = rc.p ? rc.p.map((v) => Math.round(v * 100)) : null;
+    const live = rc.state === "busy" ? "그릇을 보고 있어요" : rc.state === "result" ? { clean: "깨끗해요", food: "음식물이 남았어요", bubble: "거품이 남았어요", unsure: "잘 안 보여요" }[rc.result] + (pc ? ` (깨끗 ${pc[0]} · 음식물 ${pc[1]} · 거품 ${pc[2]}%)` : "") : rc.present ? `그릇을 들고 있어요 · 가만히 ${Math.min(RT.still, rc.still).toFixed(1)}초` : "그릇을 기다려요";
+    return { state: rc.state, live };
+  }
+});
+// 실전 연습 화면 그리기(매 프레임): 아래 엄지 척 안내 · 가운데 그릇 확인 창
+var rtEls = null;
+function paintRealGame() {
+  const on = !!game.realMode && (screen === "virtual" || screen === "done") && !game.finished;
+  const E = rtEls || (rtEls = { bar: $5("#rtBar"), one: $5("#rtOne"), both: $5("#rtBoth"), oneText: $5("#rtOneText"), box: $5("#rcheck"), cv: $5("#rcCanvas"), status: $5("#rcStatus"), ring: $5("#rcRing"), bars: $5("#rcBars"), hud: $5("#hud") });
+  E.bar.hidden = !on;
+  E.hud.dataset.practice = game.realMode ? "real" : "";
+  if (!on) {
+    E.box.hidden = true;
+    return;
+  }
+  const rs = game.rs, rc = game.rc, step = game.steps?.[game.index];
+  const mode = game.rcMode();
+  const checking = !!rc && step?.id === "check";
+  const manual = checking && (mode === "none" || rc.unsure >= 2);
+  // 엄지 척 안내: 그릇 확인 중에는(눈으로 보는 때가 아니면) 숨긴다
+  E.one.hidden = checking && !manual;
+  const oneText = step?.id === "gloves" ? "두 손을 보여 주거나 엄지 척" : manual ? "깨끗하면 엄지 척" : "다 했으면 엄지 척";
+  if (E.oneText.textContent !== oneText) E.oneText.textContent = oneText;
+  E.one.style.setProperty("--p", Math.min(1, rs.one / RT.one).toFixed(3));
+  E.one.classList.toggle("on", rs.one > 0.05);
+  E.both.style.setProperty("--p", Math.min(1, rs.both / RT.both).toFixed(3));
+  E.both.classList.toggle("on", rs.both > 0.05);
+  E.both.classList.toggle("sent", !!game.helpPending);
+  E.box.hidden = !checking;
+  E.hud.dataset.rc = checking ? "1" : "";
+  if (!checking) return;
+  // 카메라 그림: 짧은 변 정사각형(흰 상자 = 모델이 보는 80%)
+  const v = input.video, cv = E.cv, c = cv.getContext("2d");
+  if (v && v.videoWidth) {
+    const w = v.videoWidth, hh = v.videoHeight, s = Math.min(w, hh);
+    c.save();
+    if (!input.noMirror) {
+      c.translate(cv.width, 0);
+      c.scale(-1, 1);
+    }
+    c.drawImage(v, (w - s) / 2, (hh - s) / 2, s, s, 0, 0, cv.width, cv.height);
+    c.restore();
+  } else {
+    c.fillStyle = "#20252b";
+    c.fillRect(0, 0, cv.width, cv.height);
+  }
+  E.ring.style.setProperty("--p", rc.state === "wait" ? Math.min(1, rc.still / RT.still).toFixed(3) : rc.state === "busy" || rc.state === "result" ? "1" : "0");
+  E.box.dataset.state = rc.state === "result" ? rc.result : rc.state;
+  const pc = rc.p ? rc.p.map((x) => Math.round(x * 100)) : null;
+  const M = window.DishCheckModel;
+  const text = rc.state === "busy" ? "그릇을 보고 있어요…" : rc.state === "result" ? { clean: "깨끗해요! 다음으로 가요", food: "음식물이 남았어요 · 수세미로 다시 닦아요", bubble: "거품이 남았어요 · 물에 다시 헹궈요", unsure: "잘 안 보여요 · 그릇을 상자 안에 크게, 밝게" }[rc.result] : mode === "loading" ? `그릇 판별을 준비하고 있어요 ${Math.round((M?.progress || 0) * 100)}% · 그릇을 상자 안에 들고 기다려요` : manual ? "눈으로 살펴보고, 깨끗하면 엄지 척을 보여 줘요" : rc.needMove ? "그릇을 다시 비춰 봐요" : !rc.present ? "그릇 안쪽을 흰 상자 안에 비춰요" : rc.still > 0.15 ? `가만히… ${Math.max(0, RT.still - rc.still).toFixed(1)}초` : "그릇을 들고 가만히 있어요";
+  if (E.status.textContent !== text) E.status.textContent = text;
+  E.bars.hidden = !pc;
+  if (pc) E.bars.querySelectorAll("[data-k]").forEach((li, k) => {
+    li.querySelector("b").style.width = pc[k] + "%";
+    li.querySelector("em").textContent = pc[k] + "%";
+    li.classList.toggle("win", rc.result === ["clean", "food", "bubble"][k]);
+  });
+}
 
 // js/real.js
 var REAL_STAGES = [
@@ -13906,7 +14393,7 @@ var ui = {
   showSummary(helped, secs, log) {
     screen = "done";
     lastLog = log;
-    saveRun("virtual", log, true);
+    saveRun(log?.practice === "real" ? "real" : "virtual", log, true);
     const ev = log?.events || [];
     const n = (fn) => ev.filter(fn).length;
     openSummary({
@@ -15229,7 +15716,7 @@ kit.onChange = () => {
 };
 var current = () => {
   if (settings.practice === "kit" && (screen === "kit" || screen === "done")) return practice;
-  if (screen === "real" || screen === "done" && settings.practice === "real") return real;
+  if (screen === "real") return real;
   return screen === "virtual" || screen === "done" ? game : null;
 };
 link.init().then((s) => {
@@ -15469,8 +15956,8 @@ function begin() {
   const sp = SPEED[settings.speed] || SPEED.normal;
   // v8(12-16): '카메라로 하기'를 고르면 먼저 카메라와 손 인식을 켠다(v3처럼). 못 켜면 이번에는 마우스로 한다
   // v8(12-16 2차): 마우스 · 터치 모드는 없앴다 — 과정 연습은 늘 카메라(내 손)로 한다. 카메라를 못 켜면 시작하지 않고 알려 준다
-  if (p === "virtual") settings.input = "camera";
-  if (p === "virtual" && !input.camReady && !handTried) {
+  if (p !== "kit") settings.input = "camera";
+  if (p !== "kit" && !input.camReady && !handTried) {
     handTried = true;
     startHands().then((ok) => {
       if (ok) begin();
@@ -15490,16 +15977,8 @@ function begin() {
   // v8(2차): 화면으로 연습해도 학습자 카메라를 켠다(학습자 화면 구석 · 선생님 화면). 카메라로 하기(손 인식)는 그 카메라를 쓴다
   // v8(12-16): 화면으로 연습은 고른 카메라(없으면 노트북 카메라)를, 키트는 키트 카메라를 켠다
   if (p === "kit") kit.ensureCamera(true);
-  else if (p === "virtual" && !(settings.input === "camera" && input.camReady)) virtualCamera();
-  if (p === "real") {
-    screen = "real";
-    canvas.classList.remove("shown");
-    $5("#hud").classList.add("hidden");
-    realTeacher.setKind(settings.teacher);
-    realTeacher.rateScale = 1;
-    real.start({ ...settings, lefty: personOf(people.now)?.hand === "L" });
-    return;
-  }
+  else if (!(settings.input === "camera" && input.camReady)) virtualCamera();
+  // v8(12-16 3차): 실전 연습도 과정 연습과 같은 가상 싱크대 화면으로 한다(손 인식 + 엄지 척)
   screen = "virtual";
   teacher.setKind(settings.teacher);
   teacher.rateScale = sp.rate;
@@ -15512,11 +15991,18 @@ function begin() {
   const hands = settings.input === "camera" && input.camReady;
   $5("#hud").dataset.mode = hands ? "camera" : "touch";
   canvas.classList.add("shown");
-  buildStages(STAGES);
+  buildStages(p === "real" ? REAL_GAME_STAGES : STAGES);
+  // 실전 연습: 카메라가 내 쪽에서 싱크대를 보면 거울처럼 뒤집지 않는다(왼손이 화면 왼쪽)
+  const noMirror = p === "real" && settings.camView !== "face";
+  if (!!input.noMirror !== noMirror) {
+    input.leftLabel = null;
+    input.labelVotes = {};
+  }
+  input.noMirror = noMirror;
   input.mode = hands ? "camera" : "touch";
   input.enabled = !hands;
   input.resetTouch();
-  game.start({ ...settings, check: false, confirm: "off", helpScale: sp.help }, input.mode);
+  game.start({ ...settings, check: p === "real", confirm: "off", helpScale: sp.help }, input.mode);
 }
 // v8(12-16): 카메라로 하기 — 카메라를 켜고 손 인식 모델을 불러온다(처음 한 번, 몇 초 걸림)
 var handTried = false;
@@ -15598,12 +16084,12 @@ navigator.mediaDevices?.addEventListener?.("devicechange", () => {
 function paintInputNote() {
   const st = $5("#inputNote");
   if (!st || st.classList.contains("error")) return;
-  st.textContent = settings.practice === "real" ? "카메라가 싱크대와 두 손을 함께 볼 수 있게 놓아 주세요." : input.camReady ? "카메라가 켜져 있어요. 두 손을 카메라에 보여 줘요." : "시작하면 카메라를 켜고 손 인식을 준비해요(처음 한 번 몇 초 걸려요).";
+  st.textContent = settings.practice === "real" ? "카메라가 싱크대와 두 손을 함께 볼 수 있게 놓아 주세요. 다 한 단계는 엄지 척(👍)으로 넘어가요." : input.camReady ? "카메라가 켜져 있어요. 두 손을 카메라에 보여 줘요." : "시작하면 카메라를 켜고 손 인식을 준비해요(처음 한 번 몇 초 걸려요).";
 }
 function goHome() {
   // 중간에 그만한 연습도 한 단계라도 했으면 남긴다
   if (screen === "kit") saveRun("kit", practice.log, !!practice.log?.totalSecs);
-  else if (screen === "virtual") saveRun("virtual", game.log, false);
+  else if (screen === "virtual") saveRun(game.realMode ? "real" : "virtual", game.log, false);
   else if (screen === "real") saveRun("real", real.log, false);
   if (intro.active) intro.close();
   screen = "mode";
@@ -15612,6 +16098,7 @@ function goHome() {
   input.enabled = false;
   handTried = false;
   checker.close();
+  game.rcClose?.();
   real.stop();
   practice.stop();
   sim(false);
@@ -15847,13 +16334,26 @@ async function pullCloudRuns(id) {
   if (!CLOUD_ON || !id) return;
   try {
     const runs = await ItdaCloud.api.runs(id), rec = readRec(id);
-    const by = new Map(rec.list.map((r) => [r.t, r]));
-    for (const r of runs) if (r?.t && !rec.del.includes(r.t) && (!by.get(r.t) || (r.end || 0) > (by.get(r.t).end || 0))) by.set(r.t, r);
+    const by = new Map(rec.list.map((r) => [r.t, r])), ver = (r) => Math.max(r.end || 0, r.u || 0);
+    for (const r of runs) {
+      if (!r?.t) continue;
+      if (r.del) {
+        by.delete(r.t);
+        if (!rec.del.includes(r.t)) rec.del.push(r.t);
+        continue;
+      }
+      // 선생님이 다시 옮겨 온 회차(u)는 지운 목록에서 뺀다
+      if (rec.del.includes(r.t)) {
+        if (!r.u) continue;
+        rec.del = rec.del.filter((t) => t !== r.t);
+      }
+      if (!by.get(r.t) || ver(r) > ver(by.get(r.t))) by.set(r.t, r);
+    }
     rec.list = [...by.values()].sort((a, b) => a.t - b.t);
     lsSet(`rec.${id}`, JSON.stringify(rec));
     // 이 노트북에만 있는 기록(인터넷이 끊겼을 때 한 연습 등)은 서버로 올린다
     const srv = new Map(runs.map((r) => [r.t, r]));
-    for (const r of rec.list) if (!rec.del.includes(r.t) && (!srv.get(r.t) || (r.end || 0) > (srv.get(r.t).end || 0))) cloudWait.set(id + ":" + r.t, [id, r]);
+    for (const r of rec.list) if (!rec.del.includes(r.t) && (!srv.get(r.t) || ver(r) > ver(srv.get(r.t)))) cloudWait.set(id + ":" + r.t, [id, r]);
     flushCloudRuns();
   } catch (err) {
     console.warn("기록을 불러오지 못했어요", err);
@@ -16002,6 +16502,8 @@ function evOf(log) {
 }
 function runOf(kind, log, done) {
   const by = /* @__PURE__ */ new Map(), nm = {}, r1 = (v) => Math.round((v || 0) * 10) / 10;
+  // v8(12-16 3차): 실전 연습도 과정 연습과 같은 게임 기록(log.game)이면 큰 단계로 센다
+  const old = kind === "real" && !log.game;
   for (const s of log.steps || []) {
     // 키트는 단계마다, 화면 · 실전은 큰 단계로 묶어서 남긴다(그릇마다 되풀이되므로)
     const id = kind === "kit" ? s.id : s.stage;
@@ -16013,21 +16515,21 @@ function runOf(kind, log, done) {
     if (kind === "kit" && !s.guided) a[5] = 0;
     if (kind === "kit") a[6] += s.fixes || 0;
     by.set(id, a);
-    nm[id] = kind === "kit" ? s.step : (kind === "real" ? REAL_STAGES : stageList).find((x) => x.id === id)?.label || s.step;
+    nm[id] = kind === "kit" ? s.step : (old ? REAL_STAGES : stageList).find((x) => x.id === id)?.label || s.step;
   }
   const count = (type) => (log.events || []).filter((e) => e.type === type).length;
   const st = [...by.values()];
   const t0 = Date.parse(log.startedAt) || Date.now();
   const steps = log.steps || [];
-  const k = kind === "kit" ? new Set(steps.map((s) => s.id)).size : kind === "real" ? Math.max(0, ...steps.map((s) => s.n || 0)) : new Set(steps.map((s) => s.stage)).size;
-  const tot = kind === "kit" ? log.level?.steps?.length || k : kind === "real" ? 11 : stageList.length;
+  const k = kind === "kit" ? new Set(steps.map((s) => s.id)).size : old ? Math.max(0, ...steps.map((s) => s.n || 0)) : new Set(steps.map((s) => s.stage)).size;
+  const tot = kind === "kit" ? log.level?.steps?.length || k : old ? 11 : stageList.length;
   return {
     t: t0,
     end: Date.now(),
     p: kind,
     lv: kind === "kit" ? log.level.id : "",
     lb: kind === "kit" ? log.level.label : "",
-    n: kind === "kit" ? 1 : kind === "real" ? log.dishes || log.settings?.dishCount || 1 : settings.dishCount,
+    n: kind === "kit" ? 1 : old ? log.dishes || log.settings?.dishCount || 1 : log.settings?.dishCount || settings.dishCount,
     sim: kind === "kit" && log.simulated ? 1 : 0,
     done: done ? 1 : 0,
     // v8(12-16): 화면으로 연습은 마우스(touch)인지 카메라 손 인식(camera)인지
@@ -16073,7 +16575,7 @@ function saveRun(kind, log, done, draft = false) {
 function saveLive() {
   if (screen === "kit" && practice.log && !practice.finished) saveRun("kit", practice.log, false, true);
   else if (screen === "real" && real.log && !real.finished) saveRun("real", real.log, false, true);
-  else if (screen === "virtual" && game.log && !game.finished) saveRun("virtual", game.log, false, true);
+  else if (screen === "virtual" && game.log && !game.finished) saveRun(game.realMode ? "real" : "virtual", game.log, false, true);
 }
 // 선생님 화면에서 보낸 메모(학습자 기록에 같이 남는다). op: add · arch(보관) · unarch · del
 function applyMemo(cmd) {
@@ -16095,6 +16597,41 @@ function applyMemo(cmd) {
     else if (cmd.op === "unarch") delete m.arch;
     m.u = Date.now();
   }
+  lsSet(`rec.${id}`, JSON.stringify(rec));
+  recAt = Date.now();
+}
+// v8(12-16 3차): 선생님 화면에서 고친 기록. op: del(지우기) · move(다른 학습자로 옮기기, to) · note(회차 메모)
+// 인터넷 연결(클라우드)이면 서버에도 지웠다는 표시({ t, del: 1 })를 남겨, 다른 노트북이 다시 올리지 않게 한다
+function applyRunEdit(cmd) {
+  const id = String(cmd.who || ""), ts = (Array.isArray(cmd.ts) ? cmd.ts : []).map(Number).filter(Boolean).slice(0, 500);
+  if (!ts.length || id !== GUEST_REC && !personOf(id)) return;
+  const rec = readRec(id), now = Date.now();
+  if (cmd.op === "note") {
+    for (const r of rec.list) if (ts.includes(r.t)) {
+      r.note = String(cmd.note || "").trim().slice(0, 200);
+      r.u = now;
+      cloudSaveRun(id, r);
+    }
+  } else if (cmd.op === "del" || cmd.op === "move") {
+    const to = String(cmd.to || "");
+    if (cmd.op === "move" && (to === id || !personOf(to))) return;
+    const moving = rec.list.filter((r) => ts.includes(r.t));
+    rec.list = rec.list.filter((r) => !ts.includes(r.t));
+    for (const t of ts) if (!rec.del.includes(t)) rec.del.push(t);
+    if (cmd.op === "move") {
+      const dst = readRec(to);
+      dst.del = dst.del.filter((t) => !ts.includes(t));
+      for (const r of moving) {
+        r.u = now;
+        dst.list = dst.list.filter((x) => x.t !== r.t).concat(r);
+        cloudSaveRun(to, r);
+      }
+      dst.list.sort((a, b) => a.t - b.t);
+      lsSet(`rec.${to}`, JSON.stringify(dst));
+    }
+    for (const t of ts) cloudSaveRun(id, { t, del: 1, end: now, u: now });
+    if (lastRun && ts.includes(lastRun.t)) lastRun = null;
+  } else return;
   lsSet(`rec.${id}`, JSON.stringify(rec));
   recAt = Date.now();
 }
@@ -16269,6 +16806,7 @@ $5("#recBody").addEventListener("click", (e) => {
   rec.list = rec.list.filter((r) => r.t !== t);
   rec.del.push(t);
   lsSet(`rec.${recView.who}`, JSON.stringify(rec));
+  cloudSaveRun(recView.who, { t, del: 1, end: Date.now(), u: Date.now() });
   paintRecords();
 });
 // 회차별 꺾은선 하나(값 축 하나, 선 하나). 가리키면 그 회차의 값과 날짜가 나온다
@@ -16332,6 +16870,7 @@ function saveLog() {
 link.onCommand = (cmd) => {
   // v8: 선생님 메모 · 학습자 바꾸기
   if (cmd.type === "memo") return applyMemo(cmd);
+  if (cmd.type === "runEdit") return applyRunEdit(cmd);
   if (cmd.type === "learner") return teacherPickLearner(cmd.who);
   if (screen === "intro") {
     if (cmd.type === "skip" || cmd.type === "confirm") intro.next(true);
@@ -16400,7 +16939,7 @@ function learnerState() {
 }
 function camInfo() {
   if (screen === "virtual" && input.mode === "camera") return { on: !!input.camReady, health: input.camReady ? "ok" : "off", ago: null, label: "손 인식" };
-  if (screen === "real" || screen === "done" && settings.practice === "real") return real.camInfo();
+  if (screen === "real") return real.camInfo();
   const c = kit.camera;
   return { on: c.status === "on", health: c.status === "on" ? c.health || "waiting" : c.lost ? "lost" : "off", ago: c.status === "on" ? kit._camWatch?.ago ?? null : null, label: camLabelShort(c.label) };
 }
@@ -16429,12 +16968,12 @@ function learnerStateBase() {
   if (!g) return { ...base, task: settings.practice, finished: false, step: null, stages: [], events: [] };
   if (g === real) return { ...real.snapshot(REAL_STAGES), ...base };
   if (g === practice) return { ...practice.snapshot(), ...base };
-  return { ...g.snapshot(), ...base, task: "dish", mode: input.mode };
+  return { ...g.snapshot(), ...base, task: g.realMode ? "real" : "dish", mode: input.mode };
 }
 function paintScreen(c, w, h3) {
   if (screen === "intro") return intro.paintScreen(c, w, h3);
   if (settings.practice === "kit") return screen === "kit" || screen === "done" ? practice.paintScreen(c, w, h3) : false;
-  if (screen === "real" || screen === "done" && settings.practice === "real") return real.paintScreen(c, w, h3);
+  if (screen === "real") return real.paintScreen(c, w, h3);
   if (screen !== "virtual" && screen !== "done") return false;
   c.drawImage(canvas, 0, 0, w, h3);
   const say = teacher.last;
@@ -16517,7 +17056,7 @@ function frame(_ts, manual = false) {
   // 단계 제목 화면이 다 덮은 동안에는 그릇을 그리지 않는다(그리기가 밀려서 제목 화면이 끝날 때 멈칫하지 않게)
   const covered = screen === "kit" && practice.card && practice.card.t > 0.4;
   if (!covered && !$5("#stage").classList.contains("hidden")) bowl.draw(t);
-  if ((screen === "virtual" || screen === "done") && settings.practice === "virtual") {
+  if ((screen === "virtual" || screen === "done") && (settings.practice === "virtual" || settings.practice === "real")) {
     if (!game.lowFx) {
       slowFor = frameMs > 33 ? slowFor + dt : 0;
       if (slowFor > 2) {
@@ -16536,6 +17075,7 @@ function frame(_ts, manual = false) {
     if (!paused) game.update(dt, input.hands);
     game.draw(ctx, t, bg.canvas);
     checker.draw();
+    paintRealGame();
     $5("#hud").dataset.checking = checker.active ? "1" : "";
     $5("#flipBtn").hidden = !game.showFlipButton || !!game.confirming;
     // v8(12-16): 카메라로 하기 — 오른쪽 아래 '내 손 카메라'(v3와 같음)

@@ -249,7 +249,7 @@ function startLocal() {
   setInterval(ping, 1e3);
   // 같은 컴퓨터(파일로 연 경우)에서는 학습자 노트북의 기록을 바로 읽는다 → 바뀌면 다시 그린다
   addEventListener("storage", (e) => {
-    if (view === "rec" && e.key && (e.key === "people" || e.key === "rec." + tab)) paintRecords();
+    if (view === "rec" && e.key && (e.key === "people" || e.key === "rec." + tab) && !document.activeElement?.closest?.("#runsBody, #runTools")) paintRecords();
   });
 }
 async function send(cmd, okText, msgEl = $("#cmdMsg")) {
@@ -335,7 +335,9 @@ $("#tabs").addEventListener("click", (e) => {
   if (tab !== b.dataset.tab) {
     recState.group = "";
     recState.open.clear();
+    recState.sel.clear();
     $("#memoMsg").textContent = "";
+    $("#runMsg").textContent = "";
   }
   tab = b.dataset.tab;
   // 클라우드: 이 학습자가 연습 중인 노트북으로 지금 연습 화면을 바꾼다
@@ -369,7 +371,7 @@ $("#toLive").addEventListener("click", () => {
 
 // ---------- 지금 연습 ----------
 var EVENT_TEXT = {
-  help: () => "선생님 도움 요청",
+  help: (e) => "선생님 도움 요청" + (e.source === "thumbs" ? " (두 손 엄지 척)" : e.source === "check" ? " (그릇 확인이 여러 번 어려움)" : ""),
   hint: (e) => "도와줘요를 눌렀어요" + (e.n ? ` (${e.n}번째)` : ""),
   retry: () => "도움 본 뒤 다시 해 보기",
   moreDishes: (e) => e.more ? "닦을 그릇이 더 있어요" : "그릇을 다 닦았어요",
@@ -610,7 +612,7 @@ function render(d, quiet = false) {
   $("#alert").hidden = !h;
   if (h) {
     const n = s.counts?.help || 1;
-    $("#alert").innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>도움 요청 · ${escapeHtml(h.step || "")} · ${n}번째 · ${fmt(Math.max(0, s.elapsed - h.t))} 전`;
+    $("#alert").innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>도움 요청${h.source === "thumbs" ? "(두 손 엄지 척)" : ""} · ${escapeHtml(h.step || "")} · ${n}번째 · ${fmt(Math.max(0, s.elapsed - h.t))} 전`;
     const k = h.t + "|" + h.step;
     if (k !== lastHelpKey) {
       lastHelpKey = k;
@@ -776,9 +778,9 @@ async function loadRec(id) {
   }
 }
 function normRec(d) {
-  return { list: Array.isArray(d?.list) ? d.list.filter((r) => r && r.t) : [], memo: Array.isArray(d?.memo) ? d.memo : [] };
+  return { list: Array.isArray(d?.list) ? d.list.filter((r) => r && r.t && !r.del) : [], memo: Array.isArray(d?.memo) ? d.memo : [] };
 }
-var recState = { kind: "all", group: "", open: /* @__PURE__ */ new Set(), trendOpen: true, archOpen: false, data: null, id: null };
+var recState = { kind: "all", group: "", open: /* @__PURE__ */ new Set(), sel: /* @__PURE__ */ new Set(), trendOpen: true, archOpen: false, data: null, id: null, shown: [] };
 try {
   recState.trendOpen = localStorage.getItem("itda-teacher.trend") !== "0";
 } catch {
@@ -811,9 +813,10 @@ async function paintRecords(force = false) {
   const data = await loadRec(id);
   if (tab !== id) return;
   if (!data) {
-    $("#runsBody").innerHTML = `<tr><td colspan="8"><p class="empty-rec">기록을 읽지 못했어요. 학습자 노트북의 실행 창이 켜져 있는지 확인해 주세요.</p></td></tr>`;
+    $("#runsBody").innerHTML = `<tr><td colspan="9"><p class="empty-rec">기록을 읽지 못했어요. 학습자 노트북의 실행 창이 켜져 있는지 확인해 주세요.</p></td></tr>`;
     return;
   }
+  if (recState.id !== id) recState.sel.clear();
   recState.data = data;
   recState.id = id;
   const list = [...data.list].sort((a, b) => a.t - b.t);
@@ -914,11 +917,14 @@ function paintRuns(shown, groups) {
     const solo = soloOf(r);
     const nth = order.get(r.t);
     const what = r.p === "kit" ? `${escapeHtml(r.lb || "")}${r.sim ? " · 미리 보기" : ""}` : `${r.md === "camera" ? "카메라 손 · " : ""}그릇 ${r.n || 1}개`;
-    const main = `<tr><th scope="row"><button type="button" class="open-run" data-run="${r.t}" aria-expanded="${open}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>${timeText(r.t)}</button></th>
-      <td><span class="pill ${r.p}">${KIND[r.p] || r.p}</span> ${what}${nth ? ` · ${nth}회째` : ""}</td><td>${stepsText(r)}</td><td>${resultText(r)}</td><td>${fmt(r.sec)}</td><td>${solo == null ? "-" : solo + "%"}</td><td>${r.h || 0}번</td><td>${r.c || 0}번</td></tr>`;
-    return main + (open ? `<tr class="detail"><td colspan="8">${runDetail(r)}</td></tr>` : "");
+    const main = `<tr class="${recState.sel.has(r.t) ? "picked" : ""}"><td class="sel"><input type="checkbox" data-sel="${r.t}"${recState.sel.has(r.t) ? " checked" : ""} aria-label="${timeText(r.t)} 기록 고르기"></td><th scope="row"><button type="button" class="open-run" data-run="${r.t}" aria-expanded="${open}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>${timeText(r.t)}</button></th>
+      <td><span class="pill ${r.p}">${KIND[r.p] || r.p}</span> ${what}${nth ? ` · ${nth}회째` : ""}${r.note ? `<div class="run-note" title="${escapeHtml(r.note)}">메모 · ${escapeHtml(r.note)}</div>` : ""}</td><td>${stepsText(r)}</td><td>${resultText(r)}</td><td>${fmt(r.sec)}</td><td>${solo == null ? "-" : solo + "%"}</td><td>${r.h || 0}번</td><td>${r.c || 0}번</td></tr>`;
+    return main + (open ? `<tr class="detail"><td colspan="9">${runDetail(r)}</td></tr>` : "");
   }).join("");
-  $("#runsBody").innerHTML = rows || `<tr><td colspan="8"><p class="empty-rec">아직 기록이 없어요. 연습을 하면(중간에 그만해도) 여기에 남아요.</p></td></tr>`;
+  $("#runsBody").innerHTML = rows || `<tr><td colspan="9"><p class="empty-rec">아직 기록이 없어요. 연습을 하면(중간에 그만해도) 여기에 남아요.</p></td></tr>`;
+  recState.shown = shown.map((r) => r.t);
+  for (const t of [...recState.sel]) if (!recState.shown.includes(t)) recState.sel.delete(t);
+  paintRunTools();
 }
 function runDetail(r) {
   const ev = (r.ev || []).slice().sort((a, b) => a.t - b.t);
@@ -928,7 +934,8 @@ function runDetail(r) {
     const how = s[4] ? "선생님이 넘김" : s[3] ? "선생님 호출" : s[2] ? `도와줘요 ${s[2]}번` : s[5] ? "안내로 넘어감" : "스스로";
     return `<tr><td>${escapeHtml(nm[s[0]] || s[0])}</td><td>${fmt(s[1])}</td><td>${how}</td></tr>`;
   }).join("");
-  return `<div class="detail-grid"><div><h3>시간 순 기록</h3><ol>${evHtml}</ol></div><div><h3>단계별</h3><table><tbody>${st || '<tr><td>단계 기록이 없어요</td></tr>'}</tbody></table></div></div>`;
+  const edit = `<div class="run-edit"><label>회차 메모<input type="text" data-note="${r.t}" maxlength="200" value="${escapeHtml(r.note || "")}" placeholder="예: 오늘은 컨디션이 좋지 않았어요 · 연습용으로 해 본 회차"></label><button type="button" class="btn small" data-run-op="note" data-t="${r.t}">메모 저장</button><button type="button" class="btn small danger" data-run-op="del" data-t="${r.t}">이 기록 지우기</button></div>`;
+  return `<div class="detail-grid"><div><h3>시간 순 기록</h3><ol>${evHtml}</ol></div><div><h3>단계별</h3><table><tbody>${st || '<tr><td>단계 기록이 없어요</td></tr>'}</tbody></table></div></div>${edit}`;
 }
 $("#kindFilter").addEventListener("click", (e) => {
   const b = e.target.closest("[data-kind]");
@@ -948,7 +955,122 @@ $("#trendFold").addEventListener("click", () => {
   }
   paintRecords();
 });
+// ---------- v8(12-16 3차): 기록 고치기 — 여러 회차 고르기 · 지우기 · 다른 학습자로 옮기기 · 회차 메모 ----------
+// 클라우드는 서버를 바로 고치고(지운 회차는 { t, del: 1 } 표시를 남겨 학습자 노트북이 다시 올리지 않게), 와이파이 · 파일로 연 경우는 학습자 노트북에 명령을 보낸다
+function paintRunTools() {
+  const n = recState.sel.size, all = $("#selAll");
+  $("#runTools").hidden = !n;
+  $("#selCount").textContent = `${n}개 골랐어요`;
+  all.checked = !!n && recState.shown.every((t) => recState.sel.has(t));
+  all.indeterminate = !!n && !all.checked;
+  all.disabled = !recState.shown.length;
+  const others = peopleList().filter((p) => p.id !== tab);
+  const opts = `<option value="">다른 학습자로 옮기기…</option>` + others.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)} 님에게</option>`).join("");
+  const sel = $("#selMove");
+  if (sel.dataset.opts !== opts) {
+    sel.dataset.opts = opts;
+    sel.innerHTML = opts;
+  }
+  sel.disabled = !others.length;
+  $("#selMoveBtn").disabled = !sel.value;
+  const del = $("#selDel");
+  if (!n) {
+    delete del.dataset.sure;
+    del.textContent = "지우기";
+  }
+}
+var editOk = () => CLOUD || !!(bus ? Date.now() - lastStateAt < 4e3 : S);
+async function editRuns(op, ts, extra = {}) {
+  const msg = $("#runMsg");
+  msg.classList.remove("error");
+  if (!ts.length) return false;
+  if (!editOk()) {
+    msg.classList.add("error");
+    msg.textContent = "학습자 노트북의 앱이 켜져 있어야 기록을 고칠 수 있어요.";
+    return false;
+  }
+  const okText = op === "del" ? `기록 ${ts.length}개를 지웠어요` : op === "move" ? `기록 ${ts.length}개를 ${personOf(extra.to)?.name || ""} 님 기록으로 옮겼어요` : "회차 메모를 저장했어요";
+  if (CLOUD) {
+    try {
+      const now = Date.now(), list = recState.data?.list || [];
+      for (const t of ts) {
+        const r = list.find((x) => x.t === t);
+        if (!r) continue;
+        if (op === "note") await CLOUDC.api.saveRun(tab, { ...r, note: extra.note, u: now });
+        else {
+          if (op === "move") await CLOUDC.api.saveRun(extra.to, { ...r, u: now });
+          await CLOUDC.api.saveRun(tab, { t, del: 1, end: now, u: now });
+        }
+      }
+    } catch (err) {
+      console.warn(err);
+      msg.classList.add("error");
+      msg.textContent = "기록을 고치지 못했어요. 인터넷 연결을 확인해 주세요.";
+      return false;
+    }
+    msg.textContent = okText;
+    clearTimeout(msg.timer);
+    msg.timer = setTimeout(() => msg.textContent = "", 3500);
+  } else {
+    if (!await send({ type: "runEdit", who: tab, op, ts, ...extra }, okText, msg)) return false;
+    await new Promise((ok) => setTimeout(ok, 900));
+  }
+  if (op !== "note") for (const t of ts) {
+    recState.sel.delete(t);
+    recState.open.delete(t);
+  }
+  paintRecords();
+  return true;
+}
+// 지우기는 한 번 더 눌러야 한다
+function sureTwice(b, text) {
+  if (b.dataset.sure) return true;
+  b.dataset.sure = "1";
+  const was = b.textContent;
+  b.textContent = text;
+  clearTimeout(b.sureTimer);
+  b.sureTimer = setTimeout(() => {
+    delete b.dataset.sure;
+    b.textContent = was;
+  }, 4e3);
+  return false;
+}
+$("#runsBody").addEventListener("change", (e) => {
+  const c = e.target.closest("[data-sel]");
+  if (!c) return;
+  const t = +c.dataset.sel;
+  c.checked ? recState.sel.add(t) : recState.sel.delete(t);
+  c.closest("tr").classList.toggle("picked", c.checked);
+  paintRunTools();
+});
+$("#selAll").addEventListener("change", (e) => {
+  if (e.target.checked) recState.shown.forEach((t) => recState.sel.add(t));
+  else recState.sel.clear();
+  paintRecords();
+});
+$("#selClear").addEventListener("click", () => {
+  recState.sel.clear();
+  paintRecords();
+});
+$("#selMove").addEventListener("change", () => paintRunTools());
+$("#selDel").addEventListener("click", (e) => {
+  const n = recState.sel.size;
+  if (!n || !sureTwice(e.currentTarget, `${n}개를 정말 지울까요? 한 번 더 누르기`)) return;
+  editRuns("del", [...recState.sel]);
+});
+$("#selMoveBtn").addEventListener("click", () => {
+  const to = $("#selMove").value;
+  if (!to || !recState.sel.size) return;
+  editRuns("move", [...recState.sel], { to });
+});
 $("#runsBody").addEventListener("click", (e) => {
+  const op = e.target.closest("[data-run-op]");
+  if (op) {
+    const t = +op.dataset.t;
+    if (op.dataset.runOp === "note") editRuns("note", [t], { note: $(`[data-note="${t}"]`).value.trim().slice(0, 200) });
+    else if (sureTwice(op, "정말 지울까요? 한 번 더 누르기")) editRuns("del", [t]);
+    return;
+  }
   const b = e.target.closest("[data-run]");
   if (!b) return;
   const t = +b.dataset.run;
@@ -1039,7 +1161,8 @@ async function cloudMemo(cmd) {
 }
 // 서버로 연 경우: 기록 보기를 열어 둔 동안 5초마다 새로 읽는다
 setInterval(() => {
-  if (view === "rec" && !LOCAL && !document.hidden) paintRecords();
+  // 회차 메모를 적는 중에는 다시 그리지 않는다(적던 글이 지워지지 않게)
+  if (view === "rec" && !LOCAL && !document.hidden && !document.activeElement?.closest?.("#runsBody, #runTools")) paintRecords();
 }, 5e3);
 
 // 연결 번호 넣고 [연결](서버로 연 경우 · 다른 기기에서 볼 때)

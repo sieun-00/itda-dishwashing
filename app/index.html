@@ -43,6 +43,28 @@
       </div>
     </div>
 
+    <!-- v8(12-16 3차): 실전 연습 — 엄지 척 안내(한 손 1초 = 다 했어요 · 두 손 3초 = 선생님 부르기) -->
+    <div class="rt-bar" id="rtBar" hidden>
+      <div class="rt-chip one" id="rtOne"><span class="rt-ic"><i class="ic" data-ic="thumb" aria-hidden="true"></i></span><span class="rt-t"><b id="rtOneText">다 했으면 엄지 척</b><small>한 손 엄지를 1초 올려요</small></span><i class="rt-p" aria-hidden="true"></i></div>
+      <div class="rt-chip both" id="rtBoth"><span class="rt-ic"><i class="ic" data-ic="thumb" aria-hidden="true"></i><i class="ic" data-ic="thumb" aria-hidden="true"></i></span><span class="rt-t"><b>선생님 부르기</b><small>두 손 엄지 척 3초</small></span><i class="rt-p" aria-hidden="true"></i></div>
+    </div>
+    <!-- v8(12-16 3차): 실전 연습 그릇 확인 — 가운데 카메라 창. 그릇을 흰 상자 안에 2초 가만히 들고 있으면 판별 모델이 본다 -->
+    <section class="rc" id="rcheck" hidden aria-label="그릇 확인" data-state="wait">
+      <div class="rc-card">
+        <div class="rc-head"><i class="ic" data-ic="search" aria-hidden="true"></i>그릇 확인</div>
+        <div class="rc-view">
+          <canvas id="rcCanvas" width="480" height="480"></canvas>
+          <div class="rc-guide" id="rcRing"><span>그릇 안쪽을 여기에</span><i aria-hidden="true"></i></div>
+        </div>
+        <p class="rc-status" id="rcStatus" role="status"></p>
+        <ul class="rc-bars" id="rcBars" hidden>
+          <li data-k="clean"><span>깨끗해요</span><i><b></b></i><em>–</em></li>
+          <li data-k="food"><span>음식물</span><i><b></b></i><em>–</em></li>
+          <li data-k="bubble"><span>거품</span><i><b></b></i><em>–</em></li>
+        </ul>
+      </div>
+    </section>
+
     <section class="confirm-box" id="confirm" hidden aria-live="polite">
       <div class="nod-icon" aria-hidden="true"><i class="ic" data-ic="check" aria-hidden="true"></i></div>
       <div class="confirm-text">
@@ -269,7 +291,7 @@
         <button type="button" class="k-option" data-practice="real" id="realOption">
           <span class="k-opt-pic sink" aria-hidden="true"></span>
           <i class="ic" data-ic="drop" aria-hidden="true"></i>
-          <span class="k-opt-text"><strong>실전 연습하기</strong><small>고무장갑을 끼고 진짜 설거지를 해요. 카메라가 손을 보고 알려 줘요</small></span>
+          <span class="k-opt-text"><strong>실전 연습하기</strong><small>고무장갑을 끼고 진짜 설거지를 해요. 다 하면 엄지 척!</small></span>
           <i class="ic k-opt-chev" data-ic="chev" aria-hidden="true"></i>
         </button>
       </div>
@@ -634,7 +656,7 @@
             <button type="button" data-value="3">3개</button>
           </div>
         </div>
-        <div class="row not-real">
+        <div class="row">
           <span>안내 속도</span>
           <div class="seg" data-name="speed">
             <button type="button" data-value="slow">천천히</button>

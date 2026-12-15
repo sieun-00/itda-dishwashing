@@ -183,11 +183,20 @@
         <section class="card runs">
           <div class="runs-head">
             <h2>모든 회차</h2>
-            <span class="sub">최근이 위 · 누르면 그 회차의 기록이 펼쳐져요</span>
+            <span class="sub">최근이 위 · 누르면 그 회차의 기록이 펼쳐져요 · 왼쪽 칸을 골라 지우거나 옮겨요</span>
           </div>
+          <!-- v8(12-16 3차): 고른 회차 고치기(지우기 · 다른 학습자로 옮기기) -->
+          <div class="run-tools" id="runTools" hidden>
+            <b id="selCount"></b>
+            <button type="button" class="btn small danger" id="selDel">지우기</button>
+            <select id="selMove" aria-label="다른 학습자로 옮기기"></select>
+            <button type="button" class="btn small" id="selMoveBtn">옮기기</button>
+            <button type="button" class="btn small" id="selClear">고르기 풀기</button>
+          </div>
+          <p class="msg" id="runMsg" role="status"></p>
           <div class="runs-scroll">
             <table class="runs-table">
-              <thead><tr><th>날짜</th><th>연습</th><th>단계</th><th>결과</th><th>걸린 시간</th><th>스스로</th><th>도와줘요</th><th>호출</th></tr></thead>
+              <thead><tr><th class="sel"><input type="checkbox" id="selAll" aria-label="보이는 회차 모두 고르기"></th><th>날짜</th><th>연습</th><th>단계</th><th>결과</th><th>걸린 시간</th><th>스스로</th><th>도와줘요</th><th>호출</th></tr></thead>
               <tbody id="runsBody"></tbody>
             </table>
           </div>

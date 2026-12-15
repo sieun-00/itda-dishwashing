@@ -277,3 +277,18 @@ body.helping .help { position: relative; z-index: 6; background: var(--red-bg); 
 .lg-steps td:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; }
 .hand-btn { flex: none; min-width: 92px; }
 .hand-btn.lefty { border-color: #1D4F91; background: #E3EEFB; color: #1D4F91; }
+
+/* v8(12-16 3차): 기록 고치기 — 회차 고르기 · 지우기 · 다른 학습자로 옮기기 · 회차 메모 */
+.btn.danger { border-color: #E9B9A6; color: var(--red); }
+.btn.danger[data-sure] { border-color: var(--red); background: var(--red); color: #fff; }
+.runs-table th.sel, .runs-table td.sel { width: 30px; padding-right: 0; }
+.runs-table td.sel input, .runs-table th.sel input { width: 18px; height: 18px; accent-color: var(--ink); cursor: pointer; vertical-align: middle; }
+.runs-table tr.picked td, .runs-table tr.picked th { background: #FFF6D6; }
+.run-note { margin-top: 2px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; color: #5A4300; font-size: 12px; font-weight: 700; }
+.run-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 10px; border-radius: 12px; background: #FFF6D6; }
+.run-tools b { font-size: 14px; margin-right: 4px; }
+.run-tools select { min-height: 38px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; font-size: 13px; }
+#runMsg:empty { display: none; }
+.run-edit { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.run-edit label { display: flex; flex-direction: column; gap: 4px; flex: 1 1 260px; font-size: 13px; font-weight: 700; color: var(--sub); }
+.run-edit input { min-height: 38px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; font-size: 14px; color: var(--ink); }

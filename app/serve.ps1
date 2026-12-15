@@ -344,7 +344,7 @@ function Handle-Api($req, $ip, $local) {
     if (-not (Test-Teacher $ip $req.headers $req.query)) { return Send-Json $s 403 '{"ok":false}' }
     try {
       $cmd = $utf8.GetString($req.body) | ConvertFrom-Json
-      if (@('skip', 'skipTo', 'confirm', 'ack', 'say', 'memo', 'learner') -notcontains $cmd.type) { throw 'type' }
+      if (@('skip', 'skipTo', 'confirm', 'ack', 'say', 'memo', 'learner', 'runEdit') -notcontains $cmd.type) { throw 'type' }
     } catch { return Send-Json $s 400 '{"ok":false}' }
     $cmd | Add-Member -NotePropertyName id -NotePropertyValue $hub.nextId -Force
     $hub.nextId = $hub.nextId + 1

@@ -1011,6 +1011,7 @@ function startCloud() {
 // 반 만들기 · 열기(반 링크 없이 인터넷 주소로 연 경우)
 function showRoomSetup() {
   $("#connect").hidden = true;
+  $("#foot").textContent = "반 링크로 연결하면 같은 와이파이가 아니어도 돼요. 화면과 카메라 그림은 저장하지 않아요. 명단 · 기록 · 메모는 이 반의 서버에 저장돼요.";
   $("#roomBox").hidden = false;
   setConn("off", "반을 열어 주세요");
 }
@@ -1036,6 +1037,14 @@ function pdSay(t, bad) {
   $("#pdMsg").textContent = t;
 }
 async function savePerson(p, okText) {
+  // 서버 답을 기다리지 않고 먼저 보여 준다
+  const i = cloudPeople.findIndex((x) => x.id === p.id);
+  if (p.deleted) cloudPeople = cloudPeople.filter((x) => x.id !== p.id);
+  else if (i >= 0) cloudPeople[i] = { ...cloudPeople[i], ...p };
+  else cloudPeople = [...cloudPeople, p];
+  paintPeopleDlg();
+  paintTabs();
+  pdSay("저장하는 중…");
   try {
     await CLOUDC.api.savePerson(p);
     bus?.post({ type: "people" });

@@ -4535,7 +4535,7 @@ var TIMINGS = [
     label: "수세미 제자리에 두기",
     unit: "초",
     def: 5,
-    min: 2,
+    min: 1,
     max: 30,
     step: 0.5,
     note: "그릇을 다 닦은 뒤와 맨 끝에, 수세미를 제자리에 두라고 말하고 나서 기다리는 시간(수세미를 놓았는지는 키트가 알 수 없어요)"
@@ -4546,9 +4546,9 @@ var TIMINGS = [
     label: "안내만 하는 단계",
     unit: "초",
     def: 6,
-    min: 5,
+    min: 1,
     max: 30,
-    step: 1,
+    step: 0.5,
     note: "물기 짜기처럼 카메라로 볼 수 없는 단계에서, 안내하는 말이 끝난 뒤 기다리는 시간"
   },
   {
@@ -4557,9 +4557,9 @@ var TIMINGS = [
     label: "거품 내기 안내",
     unit: "초",
     def: 8,
-    min: 5,
+    min: 1,
     max: 30,
-    step: 1,
+    step: 0.5,
     note: "안내하는 말이 끝난 뒤, 수세미를 쥐었다 펴는 동안 기다리는 시간"
   },
   {
@@ -10550,7 +10550,6 @@ var KIT_ALL_STAGES = [
   { id: "wipeOut", label: "그릇 바깥쪽 닦기" },
   { id: "rinseIn", label: "그릇 안쪽 헹구기" },
   { id: "rinseOut", label: "그릇 바깥쪽 헹구기" },
-  { id: "tidy", label: "건조대에 내려놓기" },
   { id: "clean", label: "수세미 정리" }
 ];
 // 키트는 전자 부품이라 물 없이 연습한다(물은 화면에만 나온다) → 물을 틀라는 말로 들리지 않게 '수도꼭지 아래에 대요'라고 한다
@@ -10689,15 +10688,16 @@ var KIT_ALL_STEPS = [
     // 바깥쪽은 물줄기 자리에 온 쪽만 헹궈진다 → 그릇을 돌려서 남은 쪽을 댄다
     help: ["{남은} 남았어요.", "그릇을 돌려요."]
   },
+  // 따로 된 단계가 아니라 헹구기의 마지막 일이다(제목 화면 없이 이어서 안내한다)
   {
     id: "rack",
-    stage: "tidy",
+    stage: "rinseOut",
     label: "건조대에 놓기",
     kind: "pose",
     want: "racked",
     face: "O",
     scene: ["held", "home", "rack"],
-    say: "건조대에 엎어 놓아요.",
+    say: "건조대에 놓아요.",
     help: ["건조대로 가져가요.", "그릇을 엎어 놓아요."]
   },
   {
@@ -10789,6 +10789,10 @@ function stepsOf(lv) {
   // 수세미 제자리에 두기는 마지막에 닦은 단계에 넣는다(닦기가 없으면 하지 않는다)
   const lastWipe = steps.filter((s) => s.kind === "wipe").at(-1);
   steps = steps.filter((s) => s.id !== "spongeDown" || lastWipe).map((s) => s.id === "spongeDown" ? { ...s, stage: lastWipe.stage } : s);
+  // 건조대에 놓기는 마지막 헹구기 단계에 넣는다(헹구기가 없으면 바로 앞 단계, 앞에 아무것도 없으면 하지 않는다)
+  const ri = steps.findIndex((s) => s.id === "rack"), before = steps.slice(0, Math.max(0, ri));
+  const host = before.filter((s) => s.kind === "water" && s.id !== "prewash" && s.who === "bowl").at(-1) || before.at(-1);
+  if (ri >= 0) steps = host ? steps.map((s) => s.id === "rack" ? { ...s, stage: host.stage } : s) : steps.filter((s) => s.id !== "rack");
   if (wipeOrder.id !== "any") return steps;
   for (const [a, b, all] of [["wipeIn", "wipeOut", WIPE_ALL_STEP], ["rinseIn", "rinseOut", RINSE_ALL_STEP]]) {
     if (!lv.steps.includes(a) || !lv.steps.includes(b)) continue;

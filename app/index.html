@@ -130,68 +130,6 @@
       <button type="button" class="act hint" id="realHint"><i class="ic" data-ic="bulb" aria-hidden="true"></i><span>도와줘요</span></button>
     </nav>
   </section>
-      <aside class="real-card real-cam">
-        <div class="real-cam-head">
-          <b><i class="ic" data-ic="camera" aria-hidden="true"></i>카메라</b>
-          <button type="button" class="ghost small cam-next" id="realCamNext" hidden>카메라 바꾸기</button>
-          <div class="seg"><button type="button" data-cam="on">켜기</button><button type="button" class="on" data-cam="off">끄기</button></div>
-        </div>
-        <div class="real-cam-view">
-          <video id="realVideo" playsinline muted></video>
-          <!-- v8(12-16 2차): 손 인식 — 손 뼈대 · 그릇 손/수세미 손 · 지금 할 손 동작 -->
-          <canvas id="realOverlay" class="rh-overlay" aria-hidden="true"></canvas>
-          <div class="rh-bar" id="realHandBar"></div>
-          <div class="rh-det" id="realDet" hidden><span></span><i><b></b></i></div>
-          <div class="chk-box" id="realChkBox" hidden aria-hidden="true"><span>그릇을 여기에</span></div>
-          <span class="cam-live">● 카메라 화면</span>
-          <div class="cam-off">
-            <div class="face" aria-hidden="true"><i class="ic" data-ic="camOff" aria-hidden="true"></i></div>
-            <b>카메라 없이도 할 수 있어요</b>
-            <button type="button" class="ghost small" id="realCamStart"><i class="ic" data-ic="camera" aria-hidden="true"></i>카메라 켜기</button>
-          </div>
-        </div>
-        <p class="real-cam-note">카메라가 두 손을 보고 다음 할 일을 알려 줘요. 손 동작으로 알 수 없는 일은 다 하고 엄지 척(👍)을 보여 줘요.</p>
-        <p class="real-cam-state" id="realCamState" role="status"></p>
-        <!-- v8(12-15): 8단계 그릇 확인 — 그릇 판별 모델(깨끗함 · 음식물 · 거품) -->
-        <div class="real-check" id="realCheck" hidden>
-          <p class="chk-status" id="realCheckStatus" role="status"></p>
-          <ul class="chk-bars">
-            <li data-k="clean"><span>깨끗해요</span><i><b></b></i><em>–</em></li>
-            <li data-k="food"><span>음식물</span><i><b></b></i><em>–</em></li>
-            <li data-k="bubble"><span>거품</span><i><b></b></i><em>–</em></li>
-          </ul>
-          <button type="button" class="primary" id="realCheckBtn"><i class="ic" data-ic="camera" aria-hidden="true"></i><span>확인하기</span></button>
-        </div>
-      </aside>
-    </main>
-    <nav class="real-actions">
-      <button type="button" class="act done" id="realDone"><i class="ic" data-ic="thumb" aria-hidden="true"></i><span>다 했어요</span></button>
-      <button type="button" class="act" id="realRepeat"><i class="ic" data-ic="sound" aria-hidden="true"></i><span>다시 듣기</span></button>
-      <button type="button" class="act hint" id="realHint"><i class="ic" data-ic="bulb" aria-hidden="true"></i><span>도와줘요</span></button>
-    </nav>
-    <div class="real-modal" id="realHelp" hidden>
-      <div class="modal-card">
-        <h2><i class="ic" data-ic="bulb" aria-hidden="true"></i>도와줘요</h2>
-        <p class="sub">이렇게 해 봐요</p>
-        <ol class="help-steps" id="realHelpList"></ol>
-        <div class="modal-btns">
-          <button type="button" class="ghost" id="realHelpRepeat"><i class="ic" data-ic="sound" aria-hidden="true"></i>다시 듣기</button>
-          <button type="button" class="primary" id="realHelpOk">알겠어요</button>
-        </div>
-      </div>
-    </div>
-    <div class="real-modal" id="realAsk" hidden>
-      <div class="modal-card ask-card">
-        <div class="ask-pic" id="realAskPic" aria-hidden="true"></div>
-        <div class="q" aria-hidden="true">?</div>
-        <h2>닦을 그릇이 더 있나요?</h2>
-        <div class="modal-btns">
-          <button type="button" class="ghost big" id="realMore"><i class="ic" data-ic="plus" aria-hidden="true"></i>더 있어요</button>
-          <button type="button" class="primary big" id="realNoMore"><i class="ic" data-ic="check" aria-hidden="true"></i>다 닦았어요</button>
-        </div>
-      </div>
-    </div>
-  </section>
 
   <!-- ========== 키트로 연습하기 ========== -->
   <!-- 배치는 '화면으로 연습하기'와 같은 클래스를 쓴다. 도와줘요는 물리 버튼으로 받는다(main.js HELP_KEYS) -->
@@ -252,16 +190,17 @@
         <p>컴퓨터의 크롬이나 엣지로 열어 주세요.</p>
         <button type="button" class="k-btn" id="kitUnsupportedSim">키트 없이 미리 해 보기</button>
       </div>
-      <div class="k-check" id="kitCheck" hidden>
-        <i class="k-check-dot" aria-hidden="true"></i>
-        <span id="kitCheckText" role="status">수세미로 그릇을 꾹 눌러 봐요</span>
-      </div>
       <div class="k-check k-align-step" id="kitAlignStep" hidden>
         <i class="k-check-dot" aria-hidden="true"></i>
         <span id="kitAlignText" role="status">그릇의 세모가 화면 쪽을 보게 내려놓고 [맞췄어요]를 눌러요</span>
         <button type="button" class="k-btn main" id="kitAlignBtn">맞췄어요</button>
       </div>
+      <div class="k-check" id="kitCheck" hidden>
+        <i class="k-check-dot" aria-hidden="true"></i>
+        <span id="kitCheckText" role="status">수세미로 그릇을 꾹 눌러 봐요</span>
+      </div>
       <button type="button" class="primary" id="kitStartBtn" disabled>그릇과 수세미를 연결해요</button>
+      <button type="button" class="k-btn k-realkit" id="kitRealBtn" hidden><i class="ic" data-ic="bowl" aria-hidden="true"></i>진짜 키트 연결하기</button>
       <p class="k-nokit" id="kitNoKit"><button type="button" class="k-textbtn" id="kitSimStart">키트가 아직 없어요. 마우스로 미리 해 보기</button></p>
     </div>
   </section>
@@ -274,6 +213,15 @@
       <div class="k-options k-levels" id="kitLevels"></div>
       <p class="k-level-note" id="kitLevelNote"></p>
     </div>
+  </section>
+
+  <!-- ========== 키트 사용법 영상(키트 연결을 마치고 연습하기 바로 앞) ========== -->
+  <section id="kitGuide" class="k-screen k-guide hidden" aria-label="키트 사용법 영상">
+    <div class="k-guide-top">
+      <button type="button" class="k-link" id="kitGuideBack"><i class="ic" data-ic="back" aria-hidden="true"></i>뒤로</button>
+      <button type="button" class="intro-skip" id="kitGuideSkip">건너뛰기</button>
+    </div>
+    <div class="k-guide-main" id="kitGuideMain"></div>
   </section>
 
   <!-- ========== ① 어떻게 연습할까요 ========== -->
@@ -489,7 +437,8 @@
               <li><b>사람마다</b><span>난이도 · 닦기와 헹구기 순서 · 도와줘요 횟수 · 연습 소리 · 선생님 얼굴과 목소리 · 말하기 속도 · 화면 꾸미기 · 연습 버튼 모양</span></li>
               <li><b>모두 같이</b><span>시작 이야기 · 개발자 설정(그릇 보정, 난이도 구성, 시간 기준, 문장)</span></li>
             </ul>
-            <p class="k-set-note">이름과 기록은 이 컴퓨터에만 저장돼요. 앱 폴더를 다른 사람에게 줄 때는 <b>app-settings.json</b> 파일과 <b>learner-records</b> 폴더를 빼고 주세요.</p>
+            <p class="k-set-note"><b>로그인해서 쓸 때</b>: 이름 · 기록 · 사람마다 설정은 서버에 저장돼서, 다른 컴퓨터에서 같은 이름을 골라도 똑같이 나와요. 시작 이야기와 개발자 설정은 컴퓨터마다 따로예요.</p>
+            <p class="k-set-note"><b>로그인 없이 쓸 때</b>: 이름과 기록은 이 컴퓨터에만 저장돼요. 앱 폴더를 다른 사람에게 줄 때는 <b>app-settings.json</b> 파일과 <b>learner-records</b> 폴더를 빼고 주세요.</p>
           </section>
         </div>
       </div>
@@ -569,7 +518,13 @@
             <h3 class="k-set-h3">물 아래로 볼 문양 크기</h3>
             <p class="k-set-note">그릇이 물에 닿는다고 볼 만큼 카메라에 가까이 대고 [지금 크기로 정하기]를 눌러요. 초록 테두리 문양이 하나라도 있으면 그릇이 물 아래에 있는 것으로 봐요(정한 크기의 절반부터). </p>
             <div class="k-cal-grid">
-              <canvas id="calCam" class="k-cal-canvas wide" width="384" height="240" tabindex="0" aria-label="수도꼭지 카메라 화면. 누른 곳이 물줄기 자리가 돼요. 화살표 키로도 옮겨요"></canvas>
+              <div class="k-cal-cam">
+                <div class="k-cal-mode" role="group" aria-label="카메라 화면에서 할 일">
+                  <button type="button" data-calmode="stream" aria-pressed="true">물줄기 자리 누르기</button>
+                  <button type="button" data-calmode="area" id="calAreaMode" aria-pressed="false">수세미 범위 그리기</button>
+                </div>
+                <canvas id="calCam" class="k-cal-canvas wide" width="640" height="400" tabindex="0" aria-label="수도꼭지 카메라 화면. 물줄기 자리를 누르거나 수세미 범위를 끌어서 그려요. 물줄기 자리는 화살표 키로도 옮겨요"></canvas>
+              </div>
               <div class="k-cal-side">
                 <div><button type="button" class="k-btn" id="calCamBtn">카메라 켜기</button></div>
                 <label class="k-cal-range">문양 크기 <input type="range" id="calNear" min="3" max="60" step="1"> <b id="calNearVal"></b></label>
@@ -578,13 +533,20 @@
               </div>
             </div>
             <h3 class="k-set-h3" data-at="#calCam">물줄기 자리</h3>
-            <p class="k-set-note"><b>물은 틀지 않아요.</b> 손가락 끝을 수도꼭지 바로 아래에 대고, <b>위 카메라 화면에서 손가락 끝이 보이는 곳을 눌러요</b>(파란 점 = 물줄기 자리). 물이 떨어지는 자리와 그릇을 기울인 방향을 합쳐 어느 쪽이 헹궈지는지 정해요. 자리를 정해야 물이 그릇 밖으로 떨어지는 것도 알 수 있어요.</p>
+            <p class="k-set-note"><b>물은 틀지 않아요.</b> 손가락 끝을 수도꼭지 바로 아래에 대고, <b>위 카메라 화면에서 손가락 끝이 보이는 곳을 눌러요</b>([물줄기 자리 누르기]가 골라져 있을 때)(파란 점 = 물줄기 자리). 물이 떨어지는 자리와 그릇을 기울인 방향을 합쳐 어느 쪽이 헹궈지는지 정해요. 자리를 정해야 물이 그릇 밖으로 떨어지는 것도 알 수 있어요.</p>
             <p class="k-cal-read" id="calStreamText" aria-live="polite"></p>
             <p><button type="button" class="k-btn" id="calStreamReset">화면 가운데로 되돌리기</button></p>
+            <h3 class="k-set-h3" data-at="#calAreaMode">수세미를 물줄기 아래로 볼 범위</h3>
+            <p class="k-set-note">위의 <b>[수세미 범위 그리기]</b>를 누르고 카메라 화면에서 <b>끌어서 네모를 그려요</b>. 네모 안을 끌면 옮겨지고, 모서리를 끌면 크기가 바뀌어요. 수세미의 가운데가 이 네모(파란 점선) 안에 있을 때만 물줄기 아래로 봐요.</p>
+            <p class="k-cal-read" id="calAreaText" aria-live="polite"></p>
+            <p><button type="button" class="k-btn" id="calAreaReset">범위를 처음으로 되돌리기</button></p>
+            <h3 class="k-set-h3">수세미로 볼 크기</h3>
+            <p class="k-set-note">카메라 화면의 짧은 변에 견준 수세미 크기예요. 이보다 작게 보이면 수세미로 보지 않아요. 작게 할수록 멀리 있는 수세미도 봐요. 엉뚱한 것을 수세미로 보면 키워요.</p>
+            <label class="k-cal-range">가장 작은 크기 <input type="range" id="calSpongeNear" min="5" max="60" step="1"> <b id="calSpongeNearVal"></b></label>
+            <div><button type="button" class="k-btn main" id="calSpongeNearSet">지금 보이는 크기로 정하기</button></div>
             <h3 class="k-set-h3">수세미 찾기</h3>
             <p class="k-set-note" id="calSponge"></p>
-            <p class="k-set-note">수세미가 위 카메라 화면의 <b>파란 점선 안</b>에 있을 때만 물줄기 아래로 봐요(초록 상자 = 물줄기 아래, 노란 상자 = 보이지만 아님).</p>
-            <label class="k-cal-range">가운데 영역 <input type="range" id="calZone" min="20" max="100" step="5"> <b id="calZoneVal"></b></label>
+            <p class="k-set-note">초록 네모 = 물줄기 아래, 노란 네모 = 보이지만 범위 밖이거나 작음. 빈 동그라미는 가려져서 어림한 귀퉁이예요.</p>
             <p class="k-cal-read" id="calSpongeLive" aria-live="polite"></p>
             <p><a class="k-btn" href="train.html" target="_blank" rel="noopener">카메라 학습 도구 열기</a></p>
           </div>
@@ -735,6 +697,7 @@
   <video id="video" playsinline muted></video>
   <script src="js/embedded-data.js"></script>
   <script src="js/camlearn.js"></script>
+  <script src="js/symbolvision.js"></script>
   <script src="js/dishcheck.js"></script>
   <script src="js/handtasks.js"></script>
   <!-- v8 클라우드: 같은 와이파이가 아니어도 선생님 화면과 연결(Supabase) -->

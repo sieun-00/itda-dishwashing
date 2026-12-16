@@ -21,7 +21,6 @@
     a { overflow: hidden; border-radius: 22px; background: #fff; color: inherit; text-decoration: none; font-size: clamp(21px, 1.65vw, 32px); font-weight: 800; box-shadow: 0 6px 0 #D4D4DA, 0 12px 22px rgba(40, 30, 25, 0.2); transition: transform 0.18s ease, box-shadow 0.18s ease; }
     a .pic { display: grid; place-items: center; aspect-ratio: 4 / 3; background: #FEF4CB center / cover; }
     a .pic svg { width: 58%; }
-    a .real { background-image: url("app/assets/illust/mode_real.webp"); }
     a b { display: block; padding: 0.6em 0; font-weight: inherit; transition: background 0.18s; }
     a:hover, a:focus-visible { transform: scale(1.05); box-shadow: 0 6px 0 color-mix(in srgb, var(--accent) 76%, #000), 0 20px 34px rgba(40, 30, 25, 0.32); }
     a:hover b, a:focus-visible b { background: var(--accent); color: var(--accent-ink); }
@@ -43,7 +42,13 @@
           <path d="M31 33h34c0 12-7 20-17 20s-17-8-17-20z" fill="#DDEEF6" stroke-width="3.4"/>
           <path d="M77 54V44M89 54V35M101 54V24" stroke="#F2B705" stroke-width="7"/>
         </svg></span><b>선생님 화면</b></a>
-      <a href="app/index.html"><span class="pic real"></span><b>연습하기</b></a>
+      <a href="app/index.html"><span class="pic">
+        <svg viewBox="0 0 132 98" fill="none" stroke="#4A4A4E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="60" y="16" width="46" height="30" rx="8" transform="rotate(-14 83 31)" fill="#F39ABB"/>
+          <g fill="#4A4A4E" stroke="none"><circle cx="76" cy="30" r="2.4"/><circle cx="90" cy="24" r="2.4"/></g>
+          <path d="M18 44h96c0 28-20 46-48 46S18 72 18 44z" fill="#fff"/>
+          <g fill="#fff" stroke="#3D9BE9" stroke-width="3.4"><circle cx="44" cy="30" r="8"/><circle cx="29" cy="15" r="5.5"/><circle cx="53" cy="10" r="4"/><circle cx="117" cy="26" r="6"/></g>
+        </svg></span><b>연습하기</b></a>
     </nav>
   </main>
   <script>

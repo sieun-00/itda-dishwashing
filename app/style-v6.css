@@ -254,6 +254,26 @@
 .v-ic svg { width: 26px; height: 26px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35)); }
 .v-time { margin-left: 10px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.88); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
 .v-time b { color: #fff; font-weight: 700; }
+/* 소리 크기 · 빠르기 */
+.v-vol { --v: 100%; width: clamp(70px, 14cqw, 130px); height: 46px; margin: 0; background: transparent; cursor: pointer; appearance: none; -webkit-appearance: none; }
+.v-vol::-webkit-slider-runnable-track { height: 5px; border-radius: 99px; background: linear-gradient(90deg, #fff var(--v), rgba(255, 255, 255, 0.35) var(--v)); }
+.v-vol::-moz-range-track { height: 5px; border-radius: 99px; background: linear-gradient(90deg, #fff var(--v), rgba(255, 255, 255, 0.35) var(--v)); }
+.v-vol::-webkit-slider-thumb { -webkit-appearance: none; width: 17px; height: 17px; margin-top: -6px; border: 0; border-radius: 50%; background: #fff; }
+.v-vol::-moz-range-thumb { width: 17px; height: 17px; border: 0; border-radius: 50%; background: #fff; }
+.v-vol:focus-visible { outline: 3px solid #fff; outline-offset: -8px; border-radius: 12px; }
+.v-rates { display: flex; gap: 2px; margin-left: auto; padding: 3px; border-radius: 99px; background: rgba(0, 0, 0, 0.34); }
+.v-rates button { min-width: 48px; height: 40px; padding: 0 10px; border: 0; border-radius: 99px; background: transparent; color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.v-rates button:hover { background: rgba(255, 255, 255, 0.16); }
+.v-rates button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.v-rates button:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+@container (max-width: 560px) { .v-time { display: none; } .v-rates button { min-width: 38px; padding: 0 6px; font-size: 14px; } }
+/* 영상 안에 선생님 말 · 말풍선이 있으므로 화면의 선생님은 숨긴다 */
+.intro[data-step="video"] .intro-teacher { display: none !important; }
+/* 키트 사용법 영상 화면 */
+.k-guide.k-screen:not(.hidden) { position: fixed; inset: 0; z-index: 40; width: auto; max-width: none; height: auto; background: linear-gradient(180deg, #F5F5F7 0%, #F6F3EC 100%); display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; align-items: stretch; justify-items: stretch; padding: 14px 24px 24px; }
+.k-guide-top { display: flex; justify-content: space-between; align-items: center; }
+.k-guide-top .k-link { position: static; margin: 0; }
+.k-guide-main { min-height: 0; container-type: size; display: grid; place-items: center; }
 /* 가운데 큰 재생 단추(멈췄을 때 · 브라우저가 저절로 재생을 막았을 때) */
 .v-big { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: clamp(76px, 9cqw, 104px); aspect-ratio: 1; padding: 0 0 0 0.3%; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.52); color: #fff; transform: translate(-50%, -50%); cursor: pointer; transition: background 0.15s, transform 0.15s; }
 .v-big:hover { background: var(--accent); transform: translate(-50%, -50%) scale(1.06); }
@@ -264,7 +284,7 @@
 .v-flash svg { width: 44%; height: 44%; }
 .v-flash.go { animation: vFlash 0.6s ease-out; }
 @keyframes vFlash { 0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.85); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.35); } }
-.video-frame.v-missing::after { content: "영상 파일(assets/video/motivation.mp4)을 찾지 못했어요"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-soft); font-size: 22px; font-weight: 600; }
+.video-frame.v-missing::after { content: attr(data-missing); position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-soft); font-size: 22px; font-weight: 600; }
 
 /* ---------- 설정: 시작 이야기 고르기 ---------- */
 .intro-versions { display: grid; gap: 10px; }
@@ -386,7 +406,7 @@
 .intro .intro-prev { min-height: 50px; }
 .intro .intro-next { min-height: 58px; }
 /* 영상 단계: 아래 줄(이전 · 할 일 · 다음)을 없애고 그 자리까지 영상 */
-.intro[data-step="video"] { grid-template-rows: auto auto minmax(0, 1fr); }
+.intro[data-step="video"] { grid-template-rows: auto minmax(0, 1fr); }
 .intro[data-step="video"] .intro-foot { display: none; }
 
 /* 이름 옆 그림: 자립은 집, 설거지는 그릇 */
@@ -398,7 +418,7 @@ body[data-brand="dish"] .intro-brand .brand-dish { display: inline-block; }
 @keyframes brandGlow { 0%, 60% { background: var(--accent); color: var(--accent-ink); } 100% { background: rgba(255, 255, 255, 0.86); } }
 .intro-brand { transition: color 0.3s; }
 
-/* 첫 화면(같이 해요, 자립)의 배경: 혼자 사는 집 그림. 설거지를 고른 뒤에는 원래 싱크대 사진 */
+/* 첫 화면(같이 해요, 자립)의 배경: 혼자 사는 집 그림. 설거지를 고른 뒤에는 싱크대 그림(dish_home) */
 body[data-brand="jarip"] .k-stage.k-hero { background: #FFFFFF url("assets/illust/jarip_home.webp") 45% 50% / cover no-repeat; }
 
 /* 할 일 고르기: 지도 위 단추를 크게. 설거지만 누를 수 있고 나머지는 흐리게 '준비 중' */
@@ -490,7 +510,7 @@ body[data-brand="jarip"] .k-stage.k-hero { background: #FFFFFF url("assets/illus
 .k-cal-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 14px; background: rgba(255,255,255,0.8); }
 .k-cal-grid { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; }
 .k-cal-canvas { width: 260px; height: 260px; border-radius: 16px; background: #eef1f4; }
-.k-cal-canvas.wide { width: 384px; height: 240px; background: #1d1d1f; }
+.k-cal-canvas.wide { width: 384px; height: auto; aspect-ratio: 8 / 5; background: #1d1d1f; }
 .k-cal-side { display: grid; gap: 10px; }
 .k-cal-steps { margin: 0; padding-left: 1.3em; display: grid; gap: 10px; line-height: 1.45; }
 .k-cal-steps .k-btn, .k-cal-steps select { margin-top: 6px; }
@@ -878,16 +898,17 @@ body[data-brand="jarip"] .k-stage.k-hero { background: #FFFFFF url("assets/illus
 /* 손으로 누르는 화면(마우스 없음)에서는 설명을 늘 보여 준다 */
 @media (hover: none) { [data-look="e"] .k-option small { max-height: 80px; margin-top: 3px; opacity: 1; } [data-look="e"] .k-option strong { font-size: 25px; } [data-look="e"] .k-option small { font-size: 17px; } }
 @media (prefers-reduced-motion: reduce) { [data-look="e"] .k-option, [data-look="e"] .k-option * { transition: none; } }
-/* 가로 카드일 때: 판을 넓히고, 이름 · 학습자 · 설정을 한 줄로 */
+/* 가로 카드 · 나란한 타일일 때: 판을 넓히고, 이름 · 학습자 · 설정을 한 줄로 */
 @media (min-width: 900px) {
-  .k-stage.k-hero ~ #modeSelect .k-col:has(> [data-look="e"]) { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 14px 12px; width: min(1120px, 100%, 132vh); padding: 26px 34px 24px; }
-  #modeSelect .k-col:has(> [data-look="e"]) > .k-hello { display: contents; }
-  #modeSelect .k-col:has(> [data-look="e"]) > .k-hello .pic { width: 56px; height: 56px; }
-  #modeSelect .k-col:has(> [data-look="e"]) > .k-who { grid-column: 3; grid-row: 1; justify-self: end; flex-wrap: nowrap; }
-  #modeSelect .k-col:has(> [data-look="e"]) .k-settings-btn { grid-column: 4; grid-row: 1; align-self: center; min-height: 48px; margin: 0; }
-  #modeSelect .k-col:has(> [data-look="e"]) > :is(h1, .k-options, .k-nokit) { grid-column: 1 / -1; }
-  #modeSelect .k-col:has(> [data-look="e"]) > h1 { margin: 2px 0 12px; font-size: 40px; text-align: center; }
+  .k-stage.k-hero ~ #modeSelect .k-col:has(> :is([data-look="e"], [data-look="c"])) { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 14px 12px; width: min(1120px, 100%, 132vh); padding: 26px 34px 24px; }
+  #modeSelect .k-col:has(> :is([data-look="e"], [data-look="c"])) > .k-hello { display: contents; }
+  #modeSelect .k-col:has(> :is([data-look="e"], [data-look="c"])) > .k-hello .pic { width: 56px; height: 56px; }
+  #modeSelect .k-col:has(> :is([data-look="e"], [data-look="c"])) > .k-who { grid-column: 3; grid-row: 1; justify-self: end; flex-wrap: nowrap; }
+  #modeSelect .k-col:has(> :is([data-look="e"], [data-look="c"])) .k-settings-btn { grid-column: 4; grid-row: 1; align-self: center; min-height: 48px; margin: 0; }
+  #modeSelect .k-col:has(> :is([data-look="e"], [data-look="c"])) > :is(h1, .k-options, .k-nokit) { grid-column: 1 / -1; }
+  #modeSelect .k-col:has(> :is([data-look="e"], [data-look="c"])) > h1 { margin: 2px 0 12px; font-size: 40px; text-align: center; }
 }
+@media (max-width: 620px) { #modeOptions[data-look="c"] { grid-template-columns: 1fr; } #modeOptions[data-look="c"] .k-option { min-height: 0; } }
 @media (max-width: 899px) {
   [data-look="e"] { grid-template-columns: 1fr; gap: 14px; }
   [data-look="e"] .k-option { display: flex; align-items: center; padding: 0; }

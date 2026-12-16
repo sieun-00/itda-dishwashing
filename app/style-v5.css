@@ -227,7 +227,7 @@ html, body { background: var(--bg); color: var(--ink); }
 
 /* ---------- 연습 중: 화면으로 연습하기와 같은 배치 ---------- */
 .k-stage.k-full { inset: 0; width: auto; background: url("assets/background.jpg") 50% 35% / cover no-repeat; }
-.k-stage.k-hero { background: url("assets/kit/hero.jpg") 46% 50% / cover no-repeat; }
+.k-stage.k-hero { background: #F3F3F1 url("assets/illust/dish_home.webp") 50% 50% / cover no-repeat; }
 .k-stage.k-hero #bowl { display: none; }
 .k-stage:not(.k-full):not(.k-hero) { background: url("assets/background.jpg") 58% 40% / cover no-repeat; }
 .k-practice > .teacher { pointer-events: none; }
@@ -282,19 +282,23 @@ html, body { background: var(--bg); color: var(--ink); }
 .k-opt-pic.pic-screen { background: url("assets/illust/mode_screen.webp") center / cover no-repeat; }
 .k-opt-pic.pic-kit { background: url("assets/illust/mode_kit.webp") center / cover no-repeat; }
 .k-opt-pic.pic-real { background: url("assets/illust/mode_real.webp") center / cover no-repeat; }
+/* '가로 카드 2 · 세로 카드 2'의 그림 */
+[data-art="2"] .pic-screen { background-image: url("assets/illust/mode_screen2.webp"); }
+[data-art="2"] .pic-kit { background-image: url("assets/illust/mode_kit2.webp"); }
+[data-art="2"] .pic-real { background-image: url("assets/illust/mode_real2.webp"); }
 [data-look="b"] .k-option, [data-look="d"] .k-option { color: var(--ink); }
 [data-look="b"] .k-option small, [data-look="d"] .k-option small, [data-look="c"] .k-option:not(.main) small, [data-look="a"] .k-option:not(.main) small { color: var(--ink-soft); }
 [data-look="b"] .k-option .k-opt-chev, [data-look="d"] .k-option .k-opt-chev { display: block; flex: none; width: 26px; height: 26px; color: #86868B; }
 
 [data-look="b"] .k-option { gap: 14px; min-height: 104px; padding: 10px 14px 10px 10px; background: #fff; }
-[data-look="b"] .k-option.main { border: 2px solid var(--accent); background: #fff; color: var(--ink); }
+[data-look="b"] .k-option.main { border-color: var(--line); background: #fff; color: var(--ink); }
 [data-look="b"] .k-option > .ic:not(.k-opt-chev) { display: none; }
 [data-look="b"] .k-option .k-opt-pic { display: block; flex: none; width: 136px; height: 102px; border-radius: 14px; }
 @media (max-height: 820px), (max-width: 560px) { [data-look="b"] .k-option { min-height: 0; } [data-look="b"] .k-option .k-opt-pic { width: 100px; height: 75px; } }
 @media (max-height: 700px) { [data-look="b"] .k-option { padding-top: 6px; padding-bottom: 6px; } [data-look="b"] .k-option .k-opt-pic { width: 84px; height: 63px; } }
 
-[data-look="c"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-[data-look="c"] .k-option { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 16px; min-height: 196px; padding: 18px; }
+[data-look="c"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+[data-look="c"] .k-option { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 34px; min-height: 196px; padding: 18px; }
 [data-look="c"] .k-option .k-opt-text { flex: none; }
 [data-look="c"] .k-option strong { font-size: 24px; }
 [data-look="c"] .k-option small { font-size: 18px; }
@@ -303,8 +307,8 @@ html, body { background: var(--bg); color: var(--ink); }
 [data-look="d"] .k-option { gap: 14px; min-height: 100px; padding: 16px; border: 0; border-radius: 0; background: transparent; }
 [data-look="d"] .k-option.main { background: transparent; color: var(--ink); }
 [data-look="d"] .k-option + .k-option { border-top: 1px solid var(--line); }
-[data-look="d"] .k-option > .ic:not(.k-opt-chev) { box-sizing: border-box; flex: none; width: 60px; height: 60px; padding: 13px; border-radius: 14px; background: #636366; color: #fff; }
-[data-look="d"] .k-option.main > .ic:not(.k-opt-chev) { background: var(--accent); }
+[data-look="d"] .k-option > .ic:not(.k-opt-chev) { box-sizing: border-box; flex: none; width: 60px; height: 60px; padding: 13px; border-radius: 14px; background: var(--accent); color: var(--accent-ink); }
+[data-look="d"] .k-option.main > .ic:not(.k-opt-chev) { background: #636366; color: #fff; }
 
 /* 설정 화면: 탭 */
 .k-tabs { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: #E8E8ED; }
@@ -333,7 +337,7 @@ html, body { background: var(--bg); color: var(--ink); }
 /* 색상: 흰 바탕의 글자·테두리는 --accent-text를 쓴다(노랑은 흰 바탕에서 안 보여서) */
 :root { --accent-text: #7A6100; }
 .k-btn:not(.main) { color: var(--accent-text); border-color: var(--accent-text); }
-.k-face.on, .k-font.on, .k-teachers .choice.selected, [data-look="b"] .k-option.main { border-color: var(--accent-text); }
+.k-face.on, .k-font.on, .k-teachers .choice.selected { border-color: var(--accent-text); }
 
 /* 아이콘 모양: 값은 가장 가까운 data-icons를 따른다(설정 미리 보기도 같은 규칙) */
 [data-icons="thin"], [data-icons="emoji"] { --ic-w: 2; --ic-bg: none; --ic-scale: 1; }
@@ -361,11 +365,6 @@ html, body { background: var(--bg); color: var(--ink); }
 
 /* 첫 화면 설정 버튼: 눌리는 곳임을 알 수 있게 외곽선 */
 .k-link.k-settings-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 16px; border: 1.5px solid rgba(29, 29, 31, 0.55); border-radius: 999px; background: rgba(255, 255, 255, 0.55); color: var(--ink); text-decoration: none; }
-
-/* 시작 전 화면: 카드는 가운데에 두고, 사진은 위로 올려 그릇이 카드 위로 조금 보이게 한다 */
-@media (min-aspect-ratio: 1/1) {
-  .k-stage.k-hero { background-position: 50% min(0px, max(calc(100vh - 100vw), calc(27vh - 47vw))); }
-}
 
 /* 결과 화면: 시작 전 화면과 같은 유리 카드. 깨끗한 그릇은 왼쪽에 보인다 */
 .k-stage:has(~ #summary:not(.hidden)) { inset: 0; }

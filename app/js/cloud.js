@@ -239,10 +239,10 @@
     const css = document.createElement("style");
     css.textContent = `
 @font-face { font-family: "ItdaGate"; src: url("assets/fonts/PretendardVariable.woff2") format("woff2"); font-weight: 100 900; }
-#itdaGate { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 24px; background: #F5F5F7; color: #1D1D1F; font-family: "ItdaGate", "Pretendard", system-ui, sans-serif; }
-#itdaGate form { width: min(400px, 100%); display: flex; flex-direction: column; gap: 12px; padding: 28px 26px; border: 1.5px solid #E3E3E8; border-radius: 20px; background: #FFFFFF; }
+#itdaGate { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 24px; background: #F5F5F7 url("assets/illust/jarip_home.webp") 45% 50% / cover no-repeat; color: #1D1D1F; font-family: "ItdaGate", "Pretendard", system-ui, sans-serif; }
+#itdaGate form { width: min(400px, 100%); display: flex; flex-direction: column; gap: 12px; padding: 30px 28px; border-radius: 28px; background: rgba(255, 255, 255, 0.82); box-shadow: 0 14px 44px rgba(60, 40, 30, 0.2); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 #itdaGate h1 { margin: 0; font-size: 26px; }
-#itdaGate p { margin: 0; color: #6E6E73; font-size: 15px; line-height: 1.6; }
+#itdaGate p { margin: 0; color: #515154; font-size: 15px; line-height: 1.6; }
 #itdaGate label { display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 700; }
 #itdaGate input { min-height: 50px; padding: 0 14px; border: 1.5px solid #E3E3E8; border-radius: 12px; background: #fff; font: inherit; font-size: 17px; font-weight: 500; }
 #itdaGate input:focus { outline: 3px solid #1D1D1F; outline-offset: 1px; }

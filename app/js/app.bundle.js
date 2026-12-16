@@ -951,9 +951,12 @@ async function textCatalog() {
 
 // js/appearance.js
 var BUTTON_LOOKS = [
-  // 기본은 맨 앞의 가로 카드
+  // 기본은 두 번째의 가로 카드 2(saved에서 고른다)
+  // look: 배치(data-look), art: 그림 묶음(data-art). 2는 같은 배치에 그림만 다르다
   { id: "e", name: "가로 카드" },
-  { id: "b", name: "그림 카드" },
+  { id: "e2", name: "가로 카드 2", look: "e", art: "2" },
+  { id: "b", name: "세로 카드" },
+  { id: "b2", name: "세로 카드 2", look: "b", art: "2" },
   { id: "a", name: "기본 버튼" },
   { id: "c", name: "나란한 타일" },
   { id: "d", name: "애플 목록" }
@@ -1022,7 +1025,7 @@ function setPctSize(id) {
   pctSize = PCT_SIZES.find((x) => x.id === id) || pctSize;
   keep("look.pct", pctSize.id);
 }
-var button = saved("look.button", BUTTON_LOOKS);
+var button = saved("look.button", [BUTTON_LOOKS[1], ...BUTTON_LOOKS]);
 var font = saved("look.font", FONTS);
 var theme = saved("look.theme", THEMES);
 var icons = saved("look.icons", ICON_SETS);
@@ -1053,7 +1056,11 @@ function applyAppearance() {
   root.dataset.icons = icons.id;
   setIconStyle(icons.id);
   fillIcons(document, true);
-  document.querySelectorAll("#modeOptions, #kitLevels, #levelPick").forEach((el) => el.setAttribute("data-look", button.id === "e" && el.id !== "modeOptions" ? "b" : button.id));
+  document.querySelectorAll("#modeOptions, #kitLevels, #levelPick").forEach((el) => {
+    const look = button.look || button.id;
+    el.setAttribute("data-look", look === "e" && el.id !== "modeOptions" ? "b" : look);
+    el.setAttribute("data-art", button.art || "1");
+  });
 }
 function setButtonLook(id) {
   button = BUTTON_LOOKS.find((x) => x.id === id) || button;
@@ -2547,6 +2554,23 @@ function chooseBrowserVoice(kind, list) {
 }
 // 안내를 한 줄씩 나눈다: 문장마다 끊고, 한 문장이 길면(선생님이 직접 쓴 말 등) 낱말 사이에서 한 번 더 끊는다
 var LINE_MAX = 26;
+// 화면 · 실전 연습: 문장 하나를 한 줄로 두고, 아주 긴 문장만 쉼표나 '~면 · ~고 · ~요' 뒤에서 끊는다(낱말 사이에서 말이 끊겨 들리지 않게)
+var SENTENCE_MAX = 40;
+function sentenceLines(text) {
+  const out = [];
+  for (const part of text.match(/[^.!?]+[.!?]*/g) || [text]) {
+    let rest = part.trim();
+    while (rest.length > SENTENCE_MAX) {
+      const cuts = [...rest.matchAll(/[^\s]*(?:,|면|고|서|요)\s+/g)].map((m) => m.index + m[0].length).filter((i) => i >= 8 && rest.length - i >= 8);
+      if (!cuts.length) break;
+      const mid = rest.length / 2, at = cuts.reduce((a, b) => Math.abs(b - mid) < Math.abs(a - mid) ? b : a);
+      out.push(rest.slice(0, at).trim());
+      rest = rest.slice(at).trim();
+    }
+    if (rest) out.push(rest);
+  }
+  return out;
+}
 function shortLines(text) {
   const out = [];
   for (const part of text.match(/[^.!?]+[.!?]*/g) || [text]) {
@@ -2590,11 +2614,32 @@ var Teacher = class {
   }
   say(raw, mood = "talk", onEnd = null) {
     const text = tintText(raw);
-    this.sayLines(this.oneLine ? shortLines(text).map((t) => ({ say: t })) : [{ say: text }], mood, onEnd);
+    this.sayLines(this.oneLine ? (this.polite ? sentenceLines : shortLines)(text).map((t) => ({ say: t })) : [{ say: text }], mood, onEnd);
+  }
+  // polite: 하던 문장은 끝까지 말하고 나서 새 말을 한다(말이 중간에 끊기지 않게).
+  // 기다리는 동안 더 새로운 말이 오면 그 말만 한다. 화면을 나가서 stopSpeech가 불리면 하지 않는다
+  hold(go) {
+    const busy = () => TTS.list.some((t) => t.voicing);
+    if (!this.polite || this.muted || !busy()) return false;
+    const w = this.wait = { go, run: speechRun, t: performance.now(), after: null };
+    const tick = () => {
+      if (this.wait !== w) return;
+      if (speechRun !== w.run) return void (this.wait = null);
+      // 소리가 시작되지 않는 컴퓨터에서는 오래 기다리지 않는다
+      const dead = TTS.list.every((t) => !t.voicing || !t.talk.started);
+      if (busy() && performance.now() - w.t < (dead ? 1500 : 8e3)) return void setTimeout(tick, 60);
+      this.wait = null;
+      go();
+      if (w.after) this.setText(w.after);
+    };
+    setTimeout(tick, 60);
+    return true;
   }
   // 한 줄을 보여 주고 다 말한 뒤 다음 줄로 넘어간다. html이 있으면 말풍선에는 그것을 보여 준다
   // onEnd: 끊기지 않고 끝까지 말했을 때만 부른다
-  sayLines(lines, mood = "talk", onEnd = null) {
+  sayLines(lines, mood = "talk", onEnd = null, now = false) {
+    if (!now && this.hold(() => this.sayLines(lines, mood, onEnd, true))) return;
+    this.wait = null;
     this.lines = lines;
     this.onEnd = onEnd;
     this.last = lines.map((l) => l.say).join(" ");
@@ -2602,7 +2647,8 @@ var Teacher = class {
     this.after = null;
     const run = this.lineRun = {}, queue = lines.slice();
     const next = () => {
-      if (run !== this.lineRun) return;
+      // 더 새로운 말이 기다리고 있으면 남은 줄은 하지 않는다
+      if (run !== this.lineRun || this.wait) return;
       const l = queue.shift();
       if (!l) {
         this.lineRun = null;
@@ -2614,6 +2660,7 @@ var Teacher = class {
       }
       if (l.html) this.text.innerHTML = l.html;
       else this.text.textContent = l.say;
+      this.fitLine();
       this.root.classList.remove("pop");
       void this.root.offsetWidth;
       this.root.classList.add("pop");
@@ -2635,16 +2682,38 @@ var Teacher = class {
   }
   // 말하는 중이면 다 말한 뒤에 글을 바꾼다
   setText(text) {
-    const put = () => this.text.textContent = text;
-    if (this.lineRun) this.after = put;
+    const put = () => {
+      this.text.textContent = text;
+      this.fitLine();
+    };
+    if (this.wait) this.wait.after = text;
+    else if (this.lineRun) this.after = put;
     else put();
   }
   repeat() {
-    if (this.lines) this.sayLines(this.lines, this.root.dataset.mood, this.onEnd);
+    if (this.lines && !this.wait) this.sayLines(this.lines, this.root.dataset.mood, this.onEnd, true);
+  }
+  // 한 줄에 다 보이게 글씨를 조금 줄인다. 많이 줄여야 하면(원래의 62%보다 작게) 두 줄로 둔다
+  fitLine() {
+    const p = this.text;
+    if (!this.oneLine) return;
+    p.style.fontSize = p.style.whiteSpace = "";
+    if (p.firstElementChild || !p.clientWidth) return;
+    p.style.whiteSpace = "nowrap";
+    const k = p.scrollWidth / p.clientWidth;
+    if (k <= 1.005) return;
+    const base = parseFloat(getComputedStyle(p).fontSize);
+    if (k > 1.6) p.style.whiteSpace = "";
+    else p.style.fontSize = `${Math.floor(base / k * 9.85) / 10}px`;
   }
   speak(text) {
     this.lineRun = null;
     this.speakOne(text);
+  }
+  // 앞의 말(누가 했든)이 끝난 뒤에 한다. 기다리는 동안 더 새로운 말이 오면 그 말만 한다
+  speakNext(text, still = () => true) {
+    const id = this.nextId = (this.nextId || 0) + 1;
+    whenQuiet(() => this.speak(text), 8e3, () => id === this.nextId && still());
   }
   // 실제로 말하는 빠르기: 선생님 기본 × 연습 속도 × 설정한 말하기 속도
   get rate() {
@@ -2724,7 +2793,7 @@ var Teacher = class {
     return !!t && !t.done && t.run === speechRun && performance.now() < t.until;
   }
   get talking() {
-    return !!this.lineRun || this.voicing;
+    return !!this.lineRun || !!this.wait || this.voicing;
   }
 };
 var audio;
@@ -4323,7 +4392,7 @@ var TIMINGS = [
     min: 20,
     max: 100,
     step: 5,
-    note: "물줄기 자리를 가운데로, 가로 · 세로 이만큼 안에 수세미 가운데가 있어야 물줄기 아래로 봐요(100이면 화면 어디든)"
+    note: "수세미 범위(네모)를 아직 안 그렸을 때 쓰는 값. 물줄기 자리를 가운데로, 가로 · 세로 이만큼"
   },
   {
     id: "spongeNear",
@@ -4331,9 +4400,9 @@ var TIMINGS = [
     label: "수세미로 볼 가장 작은 크기",
     unit: "%",
     def: 16,
-    min: 10,
+    min: 5,
     max: 60,
-    step: 2,
+    step: 1,
     note: "카메라 화면 짧은 변에 견준 수세미 크기. 작을수록 멀리 있는 수세미도 봐요. 엉뚱한 것을 수세미로 보면 키워요"
   },
   {
@@ -5345,7 +5414,8 @@ var Game = class extends Flow {
   }
   nag(text) {
     const now = performance.now();
-    if (this.lastNag && now - this.lastNag < 4e3) return;
+    // 할 일을 말하려고 기다리는 중이면 그 말을 먼저 한다
+    if (this.lastNag && now - this.lastNag < 4e3 || this.teacher.wait) return;
     this.lastNag = now;
     this.teacher.say(text);
   }
@@ -7809,7 +7879,7 @@ var FaucetCam = class {
 };
 
 // v7: 하드웨어팀 그릇 보정값(hardware/itda_ble/bowl-profile.json, 하드웨어팀 v3 '그릇 설정 내보내기'와 같은 형식).
-// '설거지훈련 시작(키트 연결).cmd'로 열었을 때 /api/bowl-profile에서 읽는다(파일로 열면 없음 → 보정 없이 동작).
+// '설거지훈련 시작(키트 연결).cmd'로 열었을 때는 /api/bowl-profile, 인터넷 주소로 열었을 때는 assets/kit/bowl-profile.json에서 읽는다.
 // - imu.up: 안쪽이 위일 때 기울기 센서가 느끼는 위쪽 방향. 이 그릇은 센서가 뒤집혀 달려 z가 -1에 가깝다.
 // - inside/outside.channels: 하드웨어팀 화면의 구역 0~3(왼쪽 위 → 오른쪽 위 → 오른쪽 아래 → 왼쪽 아래)에 있는 리드 번호(0~3)
 var OUT_ZONE = [0, 3, 2, 1];
@@ -7825,9 +7895,17 @@ var BowlProfile = class {
     if (this.status !== "off" || !/^https?:$/.test(location.protocol)) return this;
     this.status = "loading";
     try {
-      const r = await fetch("/api/bowl-profile", { cache: "no-store" });
-      const p = r.ok ? await r.json() : null;
-      if (!p || p.format !== "itda-bowl-symbol-settings") throw new Error("no profile");
+      // 키트 실행 파일로 열면 그 컴퓨터의 보정값, 인터넷 주소로 열면 앱에 들어 있는 보정값(assets/kit/bowl-profile.json)
+      const read = async (url) => {
+        try {
+          const r = await fetch(url, { cache: "no-store" }), v = r.ok ? await r.json() : null;
+          return v?.format === "itda-bowl-symbol-settings" ? v : null;
+        } catch {
+          return null;
+        }
+      };
+      const p = await read("/api/bowl-profile") || await read("assets/kit/bowl-profile.json");
+      if (!p) throw new Error("no profile");
       const up = p.imu?.up;
       const m = Array.isArray(up) && up.length === 3 && up.every(Number.isFinite) ? Math.hypot(...up) : 0;
       this.up = m > 0.9 && m < 1.1 ? up.map((v) => v / m) : null;
@@ -8030,6 +8108,8 @@ function streamPoint() {
   }
   return { x: 0.5, y: 0.5, set: false };
 }
+// 수세미가 물줄기 아래에 있다고 볼 네모(0~1). 개발자 설정 '수도꼭지 카메라'에서 끌어서 그린다. 안 그렸으면 물줄기 자리 둘레
+var spongeArea = () => window.CamLearn.areaNow(streamPoint(), timing("spongeZone") / 100);
 var SYMBOL_AT = { I: 0.75, O: 0.8 };
 // 그릇을 돌리지 않고 위에서 볼 때 문양이 있는 방향(화면 좌표, 아래가 +). 안쪽은 시계 방향으로 세모 → 원 → 네모 → 십자, 바깥쪽은 반대
 var symbolDir = (face, id) => [(face === "O" ? -1 : 1) * RING_XY[id][0], -RING_XY[id][1]];
@@ -11845,7 +11925,23 @@ var KitConnect = class {
     $4(root, "#kitSimStart").addEventListener("click", () => this.startSim());
     $4(root, "#kitUnsupportedSim").addEventListener("click", () => this.startSim());
     $4(root, "#kitStartBtn").addEventListener("click", () => this.onStart());
+    // 마우스로 미리 해 보다가 진짜 키트 연결로 돌아가기
+    $4(root, "#kitRealBtn").addEventListener("click", () => {
+      stopSpeech();
+      this.kit.stopSim();
+      this.open();
+    });
     $4(root, "#kitAlignBtn").addEventListener("click", () => {
+      const a = this.kit.bowl.accel, up = bowlRef().up;
+      if (isVec3(a)) {
+        // 그릇 안쪽이 위인 방향을 아직 모르면(보정값 없음) 지금 놓인 방향을 기준으로 삼는다
+        if (!up) saveBowlRef({ up: vunit(a) });
+        // 엎어 놓았으면 한 번은 되묻는다
+        else if (vdot(vunit(a), up) < 0.5 && !this.askedUp) {
+          this.askedUp = true;
+          return void this.onUpsideDown?.();
+        }
+      }
       alignBowlNow();
       this.paintAlign(true);
       this.onAligned?.();
@@ -11899,8 +11995,10 @@ var KitConnect = class {
     const dev = document.querySelector("#kitDev");
     if (dev && /^https?:$/.test(location.protocol)) dev.insertAdjacentHTML("beforeend", '<p><a class="k-dev-link" href="http://127.0.0.1:8766/" target="_blank" rel="noopener">하드웨어팀 점검 화면 열기(카메라 · 센서 보정)</a> <small>(블루투스는 한 화면에서만 연결돼요. 열기 전에 이 화면에서 키트 연결을 끊어요)</small></p>');
   }
-  open() {
+  // keep: 난이도 화면에서 되돌아온 것이면 맞춘 방향을 그대로 둔다
+  open(keep = false) {
     this.passed = false;
+    this.askedUp = false;
     this.pressT = 0;
     this.errors = {};
     const unsupported = !this.kit.supported && !this.kit.simulated;
@@ -11908,7 +12006,7 @@ var KitConnect = class {
     $4(this.root, "#kitRows").hidden = unsupported;
     this.kit.profile.load();
     this.view.reset();
-    pose3Reset();
+    if (!(keep && this.kit.ready)) pose3Reset();
     // v8: 학습자 카메라를 늘 켠다(멈췄으면 다시 연결)
     this.kit.ensureCamera(true);
     this.render();
@@ -11962,14 +12060,14 @@ var KitConnect = class {
     }
     const cam = $4(r, '.k-row[data-kind="camera"]');
     const cs = k.camera.status;
-    // v7: 그릇 문양을 보는 수도꼭지 카메라. 키트 실행 파일로 열었을 때만 문양 인식 서버를 쓸 수 있다
+    // v7: 그릇 문양을 보는 수도꼭지 카메라. 문양 인식은 브라우저 안에서 한다(js/symbolvision.js)
     const usable = this.symbolCam?.usable;
     cam.hidden = k.simulated;
     cam.dataset.state = cs;
     // v8: 그림이 멈추면 다시 연결하는 중인지 · 멈췄는지 · 어떤 카메라인지(아이폰 · 내장 카메라면 알려 준다)
     const ch = k.camera.health, cname = camLabelShort(k.camera.label);
     const far = cs === "on" && (CAM_FAR.test(k.camera.label || "") || CAM_BUILTIN.test(k.camera.label || "") && k.camera.list.some((d) => camScore(d, "kit", "") <= 10));
-    $4(cam, ".k-row-state").textContent = !usable && cs === "on" ? (ch === "retry" ? `그림이 멈춰서 다시 연결하고 있어요 (${k.camWatch.tries}/3)` : "켜졌어요 · 선생님 화면에 보여요 (문양 인식은 키트 실행 파일로 열 때만)") + (cname ? ` · ${cname}` : "") : !usable ? k.camera.lost ? "카메라 그림이 멈췄어요. USB 선을 다시 꽂고 '카메라 켜기'를 눌러요" : "켜면 선생님 화면에서 볼 수 있어요 (문양 인식은 키트 실행 파일로 열 때만)" : cs === "on" ? (ch === "retry" ? `그림이 멈춰서 다시 연결하고 있어요 (${k.camWatch.tries}/3)` : ch === "waiting" ? "그림을 기다리고 있어요" : this.symbolCam.state === "noServer" ? "문양 인식 서버를 기다리고 있어요" : "연결됐어요 · 그릇 문양을 가까이 대 봐요") + (cname ? ` · ${cname}` : "") + (far ? " · 키트 카메라가 아니에요. '다른 카메라'를 눌러요" : "") : cs === "finding" ? "찾고 있어요" : k.camera.lost ? "카메라 그림이 멈췄어요. USB 선을 다시 꽂고 '카메라 켜기'를 눌러요" : "켜 두면 물에 댔는지 카메라로 보고 넘어가요";
+    $4(cam, ".k-row-state").textContent = !usable && cs === "on" ? (ch === "retry" ? `그림이 멈춰서 다시 연결하고 있어요 (${k.camWatch.tries}/3)` : "켜졌어요 · 문양 인식 파일(js/symbolvision.js)이 없어요") + (cname ? ` · ${cname}` : "") : !usable ? k.camera.lost ? "카메라 그림이 멈췄어요. USB 선을 다시 꽂고 '카메라 켜기'를 눌러요" : "문양 인식 파일(js/symbolvision.js)이 없어요" : cs === "on" ? (ch === "retry" ? `그림이 멈춰서 다시 연결하고 있어요 (${k.camWatch.tries}/3)` : ch === "waiting" ? "그림을 기다리고 있어요" : this.symbolCam.state === "failed" ? "문양 인식을 켜지 못했어요. 화면을 새로 열어요" : "연결됐어요 · 그릇 문양을 가까이 대 봐요") + (cname ? ` · ${cname}` : "") + (far ? " · 키트 카메라가 아니에요. '다른 카메라'를 눌러요" : "") : cs === "finding" ? "찾고 있어요" : k.camera.lost ? "카메라 그림이 멈췄어요. USB 선을 다시 꽂고 '카메라 켜기'를 눌러요" : "켜 두면 물에 댔는지 카메라로 보고 넘어가요";
     const cb = $4(cam, "[data-camera]");
     cb.textContent = cs === "on" ? "끄기" : "카메라 켜기";
     cb.classList.toggle("quiet", cs === "on");
@@ -11989,14 +12087,14 @@ var KitConnect = class {
     const itErr = $4(r, '[data-err="itda"]');
     itErr.hidden = !this.errors.itda;
     itErr.textContent = this.errors.itda || "";
-    $4(r, "#kitCheck").hidden = !k.ready;
     $4(r, "#kitNoKit").hidden = k.simulated;
+    $4(r, "#kitRealBtn").hidden = !k.simulated;
     this.paintAlign(true);
   }
-  // v7: 그릇 방향 맞추기 단계(실제 그릇 키트 + 정지 기준이 있을 때만. 미리 보기 · 보정 전에는 없다)
+  // v7: 그릇 방향 맞추기 단계(실제 그릇 키트면 늘 있다. 미리 보기 · 기울기 센서가 응답하지 않을 때만 없다)
   needAlign() {
     const k = this.kit;
-    return k.ready && k.mode === "itda" && !k.simulated && !!bowlRef().up;
+    return k.ready && k.mode === "itda" && !k.simulated && k.imuOk !== false;
   }
   paintAlign(force = false) {
     const r = this.root, k = this.kit, need = this.needAlign(), done = pose3.aligned;
@@ -12005,6 +12103,8 @@ var KitConnect = class {
     this.alignKey = key;
     const box = $4(r, "#kitAlignStep");
     box.hidden = !need;
+    // 방향부터 맞추고, 그다음에 수세미를 대 본다
+    $4(r, "#kitCheck").hidden = !k.ready || need && !done;
     const name = SYMBOLS[bowlRef().top]?.name || "세모";
     box.dataset.pass = done ? "1" : "";
     $4(r, "#kitAlignText").textContent = done ? `방향을 맞췄어요 · 화면 그릇의 ${name}${subJosa(name)} 위쪽에 있어요` : `그릇의 ${name}${subJosa(name)} 화면 쪽을 보게 내려놓고 [맞췄어요]를 눌러요`;
@@ -12031,6 +12131,7 @@ var KitConnect = class {
     const on = sig.bowlAge > k.staleMs ? { I: [], O: [] } : zonesOn(sig.reeds);
     const active2 = [...on.I, ...on.O];
     this.view.set({ active: on.I, pressed, wiping: pressed && active2.length > 0 });
+    if (this.needAlign() && !pose3.aligned) return void (this.pressT = 0);
     this.pressT = pressed && active2.length ? this.pressT + dt : 0;
     if (this.pressT > CHECK_SEC && !this.passed) {
       this.passed = true;
@@ -12381,13 +12482,15 @@ var MarkerCam = class {
   }
 };
 
-// v7: 수도꼭지 카메라(하드웨어팀 v3 문양 인식). 화면을 640px로 줄여 JPEG로 보내면 하드웨어팀 서버가
+// v7: 수도꼭지 카메라(하드웨어팀 v3 문양 인식). 화면을 640px로 줄여 js/symbolvision.js에 넘기면
 // 문양 [종류, x, y, 크기(짧은 변 대비), 점수, 묶음]을 돌려준다. 그릇을 카메라(= 수도꼭지)에 가까이 대서
 // 문양이 정한 크기보다 커지면, 지금 위를 보는 면에서 그 문양이 있는 구역이 물에 닿은 것으로 본다.
-// 키트 실행 파일('설거지훈련 시작(키트 연결).cmd')로 열었을 때만 쓸 수 있다(/api/symbols).
+// v9(12-16): 파이썬 서버(/api/symbols) 없이 브라우저 안에서 인식한다. 인터넷 주소로 열어도 된다.
 var SYMBOL_EVERY_MS = 130;
 var UNDER_WATER = 0.5;
 var LAND_KEEP_MS = 1e3;
+// 문양이 손 · 번들거림에 가려 이만큼 안 보여도 바로 앞에 본 것으로 이어서 본다(세모처럼 드문드문 잡히는 문양이 끊기지 않게)
+var SYMBOL_KEEP_MS = 450;
 var SymbolCam = class {
   constructor(kit2) {
     this.kit = kit2;
@@ -12395,6 +12498,7 @@ var SymbolCam = class {
     this.busy = false;
     this.last = 0;
     this.retryAt = 0;
+    this.seenAt = -1e9;
     this.found = [];
     this.pick = null;
     this.ms = 0;
@@ -12458,12 +12562,12 @@ var SymbolCam = class {
     return this.kit.camera.status === "on" && v.readyState >= 2 && v.videoWidth > 0;
   }
   get usable() {
-    return /^https?:$/.test(location.protocol);
+    return !!window.SymbolVision;
   }
   tick(now, force = false) {
     const k = this.kit;
     if (k.simulated || k.mode !== "itda" && !force) return;
-    if (k.mode === "itda") k.cam.source = this.on && this.state !== "noServer" ? "symbols" : "none";
+    if (k.mode === "itda") k.cam.source = this.on && this.usable && this.state !== "failed" ? "symbols" : "none";
     if (!this.on) {
       this.found = [];
       this.pick = null;
@@ -12472,7 +12576,7 @@ var SymbolCam = class {
       this.state = "off";
       return;
     }
-    if (this.busy || now - this.last < SYMBOL_EVERY_MS || now < this.retryAt) return;
+    if (!this.usable || this.busy || now - this.last < SYMBOL_EVERY_MS || now < this.retryAt) return;
     this.last = now;
     this.send();
   }
@@ -12487,29 +12591,18 @@ var SymbolCam = class {
         this.canvas.width = w;
         this.canvas.height = h3;
       }
-      this.canvas.getContext("2d").drawImage(v, 0, 0, w, h3);
-      const jpeg = await new Promise((res) => this.canvas.toBlob(res, "image/jpeg", 0.88));
-      if (!jpeg) return;
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 1800);
-      const r = await fetch("/api/symbols", { method: "POST", body: jpeg, headers: { "Content-Type": "image/jpeg" }, signal: ctl.signal }).finally(() => clearTimeout(timer));
-      if (r.status === 429) return;
-      if (!r.ok) {
-        // 앱 서버(serve.ps1)가 문양 인식 서버가 왜 안 되는지 알려 준다: starting · failed(+log) · missing · noAnswer
-        const info = await r.json().catch(() => null);
-        this.why = r.status === 404 ? "oldServer" : info?.why || "off";
-        this.log2 = typeof info?.log === "string" ? info.log : "";
-        this.state = "noServer";
-        this.found = [];
-        this.retryAt = performance.now() + 2e3;
-        return;
-      }
+      const c = this.canvas.getContext("2d", { willReadFrequently: true });
+      c.drawImage(v, 0, 0, w, h3);
+      const res = await window.SymbolVision.read(c.getImageData(0, 0, w, h3));
       this.why = "";
-      this.accept(await r.json());
+      // 읽는 사이에 카메라를 껐으면 버린다
+      if (this.on) this.accept(res);
       this.ms = this.ms * 0.7 + (performance.now() - t0) * 0.3;
-    } catch {
-      this.state = "noServer";
-      this.retryAt = performance.now() + 2e3;
+    } catch (e) {
+      this.why = String(e?.message || e);
+      this.state = "failed";
+      this.found = [];
+      this.retryAt = performance.now() + 1e3;
     } finally {
       this.busy = false;
     }
@@ -12517,6 +12610,12 @@ var SymbolCam = class {
   accept(res) {
     const rows = Array.isArray(res?.symbols) ? res.symbols : [];
     this.state = "on";
+    const now = performance.now();
+    if (rows.length) this.seenAt = now;
+    else if (this.found.length && now - this.seenAt < SYMBOL_KEEP_MS) {
+      if (this.under) this.kit.cam.feed("bowl", this.pick ? "sym" + this.pick.id : null);
+      return;
+    }
     this.found = rows.filter((row) => Array.isArray(row) && row.length >= 5 && row.every(Number.isFinite) && SYMBOLS[row[0]]).map(([id, x, y, size, score, site]) => ({ id, x, y, size, score, site })).sort((a, b) => b.size - a.size);
     this.findLanding(res);
     this.findFacing();
@@ -12540,18 +12639,9 @@ var SymbolCam = class {
   }
   get text() {
     if (this.kit.simulated) return "";
-    if (!this.usable) return "수도꼭지 카메라: '설거지훈련 시작(키트 연결).cmd'로 열어야 써요";
+    if (!this.usable) return "수도꼭지 카메라: 문양 인식 파일(js/symbolvision.js)이 없어요";
     if (!this.on) return "수도꼭지 카메라: 꺼져 있어요(카메라 켜기)";
-    if (this.state === "noServer") {
-      const why = {
-        starting: "문양 인식 서버를 켜고 있어요(처음에는 몇 초 걸려요)",
-        failed: "문양 인식 서버를 켜지 못했어요" + (this.log2 ? ` — ${this.log2}` : ""),
-        missing: "hardware 폴더가 없어요. zip을 통째로 풀었는지 확인해요",
-        noAnswer: "문양 인식 서버가 대답하지 않아요. 창을 모두 닫고 다시 열어요",
-        oldServer: "앱 서버가 예전 버전이에요. 검은 창을 닫고 '설거지훈련 시작(키트 연결).cmd'로 다시 열어요"
-      }[this.why] || "문양 인식 서버(127.0.0.1:8766)에 연결되지 않아요. '설거지훈련 시작(키트 연결).cmd'로 열어요";
-      return "수도꼭지 카메라: " + why;
-    }
+    if (this.state === "failed") return "수도꼭지 카메라: 문양 인식을 켜지 못했어요 — " + this.why;
     const near = timing("symbolNear");
     const list = this.found.map((m) => `${SYMBOLS[m.id].name} ${Math.round(m.size * 100)}%`).join(", ") || "문양이 안 보여요";
     return `수도꼭지 카메라: ${list} · 기준 ${Math.round(near * UNDER_WATER)}% · ${this.under ? "물 아래" : "물 아래 아님"} · 물 닿는 자리: ${this.landText} · ${this.ms.toFixed(0)}ms`;
@@ -13678,29 +13768,18 @@ var START = {
 };
 
 // js/motivation/video.js
+// v9(12-16): 안내 말 · 말풍선이 영상 안에 들어간 통합 영상 하나만 재생한다(앱이 따로 말하지 않는다).
+// 영상을 바꿀 때는 아래 자리에 같은 이름으로 파일만 넣으면 된다. 길이는 파일에서 읽는다
 var VIDEO = {
   src: "assets/video/motivation.mp4",
-  captioned: "assets/video/motivation_captions.mp4",
   poster: "assets/video/motivation_poster.jpg",
-  duration: 65.5
+  label: "동기부여 영상"
 };
-var CUES = [
-  { t: 0.6, text: "안녕하세요! 오늘은 같이 설거지를 배워 봐요." },
-  { t: 4.8, text: "혼자 살면 집에서 스스로 하는 일이 많아요. 청소, 빨래, 그리고 설거지도요." },
-  { t: 12.8, text: "내가 먹은 그릇은 내가 씻어요. 그러면 언제든 깨끗한 그릇에 밥을 먹을 수 있어요." },
-  { t: 21.3, text: "그릇을 그냥 두면, 다음 날 먹을 그릇이 없어요. 냄새도 나요." },
-  { t: 27, text: "설거지를 하면 부엌이 깨끗해지고, 기분도 좋아져요." },
-  { t: 33.3, text: "밥그릇에 물을 받아 두면 밥풀이 불어요." },
-  { t: 38.6, text: "마른 밥풀은 잘 안 떨어지지만, 불린 밥풀은 쉽게 닦여요." },
-  { t: 44.3, text: "모르면 도와줘요 버튼을 눌러요. 화면이 알려 주고, 선생님도 와서 도와줘요." },
-  { t: 52.8, text: "조금 남아도 괜찮아요. 다시 닦으면 돼요." },
-  { t: 56.4, text: "다시 하는 것도 잘하는 거예요." },
-  { t: 60.4, text: "자, 이제 같이 해 봐요!" }
-];
-// v7: '혼자 사는 집' 장면은 영상에서 빼고 할 일 고르기 바로 앞(HOUSE_STEP)에 보여 준다(2026-11-27 회의)
-var VIDEO_SKIP = { from: 4, to: 12.4 };
-var videoCues = () => CUES.filter((c) => !(c.t >= VIDEO_SKIP.from && c.t < VIDEO_SKIP.to));
-var speakSecs = (text) => 0.6 + text.replace(/[^가-힣A-Za-z0-9]/g, "").length / 5.5;
+// 키트 사용법 영상: 키트 연결을 마치고 연습하기 바로 앞에 보여 준다. 파일이 없으면 바로 연습으로 간다
+var KIT_VIDEO = {
+  src: "assets/video/kit_guide.mp4",
+  label: "키트 사용법 영상"
+};
 var KEY4 = "intro.video";
 function videoOn() {
   const q = new URLSearchParams(location.search).get("video");
@@ -13733,261 +13812,302 @@ var ICON = {
   pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect fill="currentColor" x="6" y="5" width="4.2" height="14" rx="1.2"/><rect fill="currentColor" x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>',
   again: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.2v4.6h4.6"/></svg>'
 };
+var VOL_ICON = '<path fill="currentColor" d="M4 9.6v4.8a1 1 0 0 0 1 1h2.9l4.4 3.7a.9.9 0 0 0 1.5-.7V5.6a.9.9 0 0 0-1.5-.7L7.9 8.6H5a1 1 0 0 0-1 1Z"/>';
+ICON.vol = `<svg viewBox="0 0 24 24" aria-hidden="true">${VOL_ICON}<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M16.8 9.2a4 4 0 0 1 0 5.6M19.2 6.8a7.4 7.4 0 0 1 0 10.4"/></svg>`;
+ICON.mute = `<svg viewBox="0 0 24 24" aria-hidden="true">${VOL_ICON}<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="m17 9.6 4.8 4.8M21.8 9.6 17 14.4"/></svg>`;
 var mmss = (t) => `${Math.floor((t || 0) / 60)}:${String(Math.floor((t || 0) % 60)).padStart(2, "0")}`;
+// 빠르기 · 소리 크기는 영상 두 가지에 같이 쓰고, 다음에 열어도 그대로다
+var VIDEO_RATES = [1, 1.25, 1.5, 2];
+var RATE_KEY = "video.rate", VOL_KEY = "video.volume";
+function videoPref(key, def, ok) {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || "null");
+    if (ok(v)) return v;
+  } catch {
+  }
+  return def;
+}
+var videoRate = () => videoPref(RATE_KEY, 1, (v) => VIDEO_RATES.includes(v));
+var videoVol = () => videoPref(VOL_KEY, 1, (v) => Number.isFinite(v) && v >= 0 && v <= 1);
+// 영상 하나를 el에 넣고 튼다. onEnd: 끝까지 봄 · onFail: 파일이 없거나 못 엶. 돌려주는 함수로 치운다
+function playVideo(el, video, { onEnd, onFail }) {
+  const box = h2(`<div class="i-frame video-frame paused show-ui">
+    <video class="v-video" src="${video.src}"${video.poster ? ` poster="${video.poster}"` : ""} playsinline preload="auto"></video>
+    <button type="button" class="v-big" aria-label="재생" hidden>${ICON.play}</button>
+    <span class="v-flash" aria-hidden="true"></span>
+    <div class="v-ui">
+      <div class="v-seek" role="slider" tabindex="0" aria-label="영상 위치" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+        <span class="v-track"><i class="v-played"></i><b class="v-knob"></b></span>
+        <span class="v-tip" hidden>0:00</span>
+      </div>
+      <div class="v-row">
+        <button type="button" class="v-ic" data-v="toggle" aria-label="일시 정지" title="일시 정지">${ICON.pause}</button>
+        <button type="button" class="v-ic" data-v="again" aria-label="처음부터" title="처음부터">${ICON.again}</button>
+        <button type="button" class="v-ic" data-v="mute" aria-label="소리 끄기" title="소리 끄기">${ICON.vol}</button>
+        <input type="range" class="v-vol" min="0" max="100" step="5" aria-label="소리 크기">
+        <span class="v-time"><b>0:00</b> / <span>0:00</span></span>
+        <div class="v-rates" role="group" aria-label="영상 빠르기">${VIDEO_RATES.map((r) => `<button type="button" data-rate="${r}" aria-pressed="false">${r}배</button>`).join("")}</div>
+      </div>
+    </div>
+  </div>`);
+  el.append(box);
+  const $v = (s) => box.querySelector(s);
+  const v = $v("video"), toggle = $v('[data-v="toggle"]'), mute = $v('[data-v="mute"]'), vol = $v(".v-vol"), big = $v(".v-big"), seek = $v(".v-seek"), tip = $v(".v-tip");
+  let blocked = false, drag = null, hideTimer = 0, endTimer = 0, lastVol = videoVol() || 1, failed = false;
+  const dur = () => Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 0;
+  const stay = () => clearTimeout(endTimer);
+  const showUI = () => {
+    box.classList.add("show-ui");
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => {
+      if (!v.paused && !drag && !$v(".v-ui:hover")) box.classList.remove("show-ui");
+    }, 2400);
+  };
+  const flash = (name) => {
+    const f = $v(".v-flash");
+    f.innerHTML = ICON[name];
+    f.classList.remove("go");
+    void f.offsetWidth;
+    f.classList.add("go");
+  };
+  const play = () => v.play().then(() => {
+    blocked = false;
+    paint();
+  }).catch(() => {
+    blocked = true;
+    paint();
+  });
+  const flip = () => {
+    stay();
+    if (v.paused) {
+      play();
+      flash("play");
+    } else {
+      v.pause();
+      flash("pause");
+    }
+    showUI();
+  };
+  const paint = (at2 = null) => {
+    const t = at2 ?? v.currentTime, r = dur() ? Math.min(1, t / dur()) : 0, playing = !v.paused;
+    box.classList.toggle("paused", v.paused && !v.ended);
+    toggle.innerHTML = playing ? ICON.pause : ICON.play;
+    toggle.setAttribute("aria-label", playing ? "일시 정지" : "재생");
+    toggle.title = playing ? "일시 정지" : "재생";
+    big.hidden = failed || !(v.paused && !v.ended && !drag && (blocked || v.currentTime > 0.05));
+    $v(".v-played").style.width = `${r * 100}%`;
+    $v(".v-knob").style.left = `${r * 100}%`;
+    $v(".v-time b").textContent = mmss(t);
+    $v(".v-time span").textContent = mmss(dur());
+    seek.setAttribute("aria-valuemax", String(Math.round(dur())));
+    seek.setAttribute("aria-valuenow", String(Math.round(t)));
+    seek.setAttribute("aria-valuetext", `${mmss(t)} / ${mmss(dur())}`);
+  };
+  const paintSet = () => {
+    const off = v.muted || v.volume === 0, name = off ? "소리 켜기" : "소리 끄기";
+    mute.innerHTML = off ? ICON.mute : ICON.vol;
+    mute.setAttribute("aria-label", name);
+    mute.title = name;
+    vol.value = off ? 0 : Math.round(v.volume * 100);
+    vol.style.setProperty("--v", `${vol.value}%`);
+    box.querySelectorAll("[data-rate]").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.rate === v.playbackRate));
+  };
+  const setRate = (r) => {
+    // 파일을 새로 읽어도 빠르기가 처음으로 돌아가지 않게 기본값도 바꾼다
+    v.defaultPlaybackRate = v.playbackRate = r;
+    paintSet();
+  };
+  const setVol = (x) => {
+    v.volume = x;
+    v.muted = x === 0;
+    if (x > 0) lastVol = x;
+    paintSet();
+  };
+  const tick = setInterval(() => {
+    if (!drag && !failed) paint();
+  }, 100);
+  v.addEventListener("pointerup", (e) => {
+    if (e.pointerType !== "mouse" && !box.classList.contains("show-ui")) return showUI();
+    flip();
+  });
+  box.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "mouse") showUI();
+  });
+  box.addEventListener("pointerleave", () => {
+    clearTimeout(hideTimer);
+    if (!v.paused && !drag) hideTimer = setTimeout(() => box.classList.remove("show-ui"), 400);
+  });
+  big.addEventListener("click", () => {
+    play();
+    flash("play");
+    showUI();
+  });
+  toggle.addEventListener("click", flip);
+  $v('[data-v="again"]').addEventListener("click", () => {
+    stay();
+    v.currentTime = 0;
+    play();
+    showUI();
+  });
+  mute.addEventListener("click", () => {
+    const x = v.muted || v.volume === 0 ? lastVol : 0;
+    setVol(x);
+    lsSet(VOL_KEY, String(x));
+    showUI();
+  });
+  vol.addEventListener("input", () => {
+    setVol(+vol.value / 100);
+    lsSet(VOL_KEY, String(+vol.value / 100));
+    showUI();
+  });
+  $v(".v-rates").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-rate]");
+    if (!b) return;
+    setRate(+b.dataset.rate);
+    lsSet(RATE_KEY, b.dataset.rate);
+    showUI();
+  });
+  const ratioAt = (e) => {
+    const r = seek.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+  };
+  const seekTo = (e) => {
+    if (!dur()) return;
+    const t = ratioAt(e) * dur();
+    v.currentTime = Math.min(t, dur() - 0.05);
+    paint(t);
+  };
+  const showTip = (e) => {
+    const r = ratioAt(e);
+    tip.hidden = false;
+    tip.textContent = mmss(r * dur());
+    tip.style.left = `${r * 100}%`;
+  };
+  seek.addEventListener("pointerdown", (e) => {
+    if (e.button > 0) return;
+    e.preventDefault();
+    stay();
+    seek.setPointerCapture(e.pointerId);
+    drag = { wasPlaying: !v.paused };
+    box.classList.add("dragging");
+    v.pause();
+    seekTo(e);
+    showTip(e);
+    showUI();
+  });
+  seek.addEventListener("pointermove", (e) => {
+    showTip(e);
+    if (drag) seekTo(e);
+  });
+  const endDrag = () => {
+    if (!drag) return;
+    const again = drag.wasPlaying;
+    drag = null;
+    box.classList.remove("dragging");
+    tip.hidden = true;
+    if (again) play();
+    paint();
+    showUI();
+  };
+  seek.addEventListener("pointerup", endDrag);
+  seek.addEventListener("pointercancel", endDrag);
+  seek.addEventListener("pointerleave", () => {
+    if (!drag) tip.hidden = true;
+  });
+  seek.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" || !dur()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    stay();
+    v.currentTime = Math.max(0, Math.min(dur() - 0.05, v.currentTime + (e.key === "ArrowRight" ? 5 : -5)));
+    showUI();
+  });
+  const onKey = (e) => {
+    if (!box.isConnected || e.repeat) return;
+    if (e.target.closest?.("button, input, textarea, select")) return;
+    if (e.key === " " || e.key === "k" || e.key === "K" || e.key === "ㅏ") {
+      e.preventDefault();
+      flip();
+    }
+  };
+  addEventListener("keydown", onKey);
+  v.addEventListener("play", () => {
+    stay();
+    showUI();
+  });
+  v.addEventListener("pause", () => {
+    box.classList.add("show-ui");
+    clearTimeout(hideTimer);
+  });
+  v.addEventListener("loadedmetadata", () => paint());
+  v.addEventListener("ended", () => {
+    paint();
+    stay();
+    endTimer = setTimeout(onEnd, 900);
+  });
+  v.addEventListener("error", () => {
+    if (!v.getAttribute("src")) return;
+    failed = true;
+    box.dataset.missing = `영상 파일(${video.src})을 찾지 못했어요`;
+    box.classList.add("v-missing");
+    big.hidden = true;
+    onFail();
+  });
+  setRate(videoRate());
+  setVol(videoVol());
+  play();
+  showUI();
+  return () => {
+    clearInterval(tick);
+    clearTimeout(hideTimer);
+    stay();
+    removeEventListener("keydown", onKey);
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
+    box.remove();
+  };
+}
+// 영상 파일이 있는지(화면을 열기 전에 본다). 한 번 본 답은 다시 쓴다
+var videoSeen = {};
+function videoExists(src) {
+  return videoSeen[src] ||= new Promise((res) => {
+    const v = document.createElement("video"), done = (ok) => {
+      clearTimeout(t);
+      v.onloadedmetadata = v.onerror = null;
+      v.removeAttribute("src");
+      v.load();
+      if (!ok) delete videoSeen[src];
+      res(ok);
+    }, t = setTimeout(() => done(false), 4e3);
+    v.preload = "metadata";
+    v.muted = true;
+    v.onloadedmetadata = () => done(true);
+    v.onerror = () => done(false);
+    v.src = src;
+  });
+}
 var VIDEO_STEP = {
   id: "video",
   label: "동기부여 영상",
   wait: true,
-  // '다음' 단추 없이 영상이 끝나면 저절로 넘어간다(안내 문구 · 25초 뒤 다시 알려 주기도 없음)
+  // '다음' 단추 없이 영상이 끝나면 저절로 넘어간다
   render(el, ctx2) {
-    const box = h2(`<div class="i-frame video-frame paused show-ui">
-      <video class="v-video" src="${VIDEO.src}" poster="${VIDEO.poster}" playsinline preload="auto"></video>
-      <button type="button" class="v-big" aria-label="재생" hidden>${ICON.play}</button>
-      <span class="v-flash" aria-hidden="true"></span>
-      <div class="v-ui">
-        <div class="v-seek" role="slider" tabindex="0" aria-label="영상 위치" aria-valuemin="0" aria-valuemax="${Math.round(VIDEO.duration)}" aria-valuenow="0">
-          <span class="v-track"><i class="v-played"></i><b class="v-knob"></b></span>
-          <span class="v-tip" hidden>0:00</span>
-        </div>
-        <div class="v-row">
-          <button type="button" class="v-ic" data-v="toggle" aria-label="일시 정지" title="일시 정지">${ICON.pause}</button>
-          <button type="button" class="v-ic" data-v="again" aria-label="처음부터" title="처음부터">${ICON.again}</button>
-          <span class="v-time"><b>0:00</b> / ${mmss(VIDEO.duration)}</span>
-        </div>
-      </div>
-    </div>`);
-    el.append(box);
-    const v = box.querySelector("video");
-    const toggle = box.querySelector('[data-v="toggle"]');
-    const big = box.querySelector(".v-big");
-    const seek = box.querySelector(".v-seek");
-    const tip = box.querySelector(".v-tip");
-    const CUES2 = videoCues();
-    const LAST = CUES2.length - 1;
-    let skipping = false;
-    let noSkip = false;
     ctx2.brand("dish");
-    let said = -1;
-    let saidAt = 0;
-    let leaveAt = 0;
-    let logged = false;
-    let blocked = false;
-    let drag = null;
-    let hideTimer = 0;
-    const dur = () => Number.isFinite(v.duration) && v.duration > 0 ? v.duration : VIDEO.duration;
-    const talking = () => ctx2.speaking();
-    const due = () => {
-      let k = -1;
-      CUES2.forEach((c, i) => {
-        if (v.currentTime >= c.t) k = i;
-      });
-      return k;
+    const go = () => {
+      ctx2.ready();
+      ctx2.next();
     };
-    const busy = () => said >= 0 && talking() && performance.now() - saidAt < (speakSecs(CUES2[said].text) * 1.6 + 1.5) * 1e3;
-    const showUI = () => {
-      box.classList.add("show-ui");
-      clearTimeout(hideTimer);
-      hideTimer = setTimeout(() => {
-        if (!v.paused && !drag && !box.querySelector(".v-ui:hover")) box.classList.remove("show-ui");
-      }, 2400);
-    };
-    const flash = (name) => {
-      const f = box.querySelector(".v-flash");
-      f.innerHTML = ICON[name];
-      f.classList.remove("go");
-      void f.offsetWidth;
-      f.classList.add("go");
-    };
-    const play = () => v.play().then(() => {
-      blocked = false;
-      paint();
-    }).catch(() => {
-      blocked = true;
-      paint();
-    });
-    const flip = () => {
-      if (v.paused) {
-        play();
-        flash("play");
-      } else {
-        v.pause();
-        flash("pause");
-      }
-      showUI();
-    };
-    const paint = (at2 = null) => {
-      const t = at2 ?? v.currentTime;
-      const r = Math.min(1, t / dur());
-      box.classList.toggle("paused", v.paused && !v.ended);
-      const playing = !v.paused;
-      toggle.innerHTML = playing ? ICON.pause : ICON.play;
-      toggle.setAttribute("aria-label", playing ? "일시 정지" : "재생");
-      toggle.title = playing ? "일시 정지" : "재생";
-      big.hidden = !(v.paused && !v.ended && !drag && (blocked || v.currentTime > 0.05));
-      box.querySelector(".v-played").style.width = `${r * 100}%`;
-      box.querySelector(".v-knob").style.left = `${r * 100}%`;
-      box.querySelector(".v-time b").textContent = mmss(t);
-      seek.setAttribute("aria-valuenow", String(Math.round(t)));
-      seek.setAttribute("aria-valuetext", `${mmss(t)} / ${mmss(dur())}`);
-    };
-    const tick = setInterval(() => {
-      const now = performance.now();
-      v.volume = talking() ? 0.22 : 0.6;
-      if (!noSkip && !drag && !v.seeking && v.currentTime >= VIDEO_SKIP.from && v.currentTime < VIDEO_SKIP.to) {
-        skipping = true;
-        v.currentTime = VIDEO_SKIP.to;
-      }
-      const k = due();
-      if (k >= 0 && k > said && !busy() && !drag) {
-        said = k;
-        saidAt = now;
-        ctx2.say(CUES2[k].text, k === LAST ? "happy" : "talk");
-      }
-      if (leaveAt && now >= leaveAt && (!talking() || now - leaveAt > 4e3)) {
-        leaveAt = 0;
-        ctx2.ready();
-        ctx2.next();
-      }
-      if (!drag) paint();
-    }, 100);
-    v.addEventListener("pointerup", (e) => {
-      if (e.pointerType !== "mouse" && !box.classList.contains("show-ui")) return showUI();
-      flip();
-    });
-    box.addEventListener("pointermove", (e) => {
-      if (e.pointerType === "mouse") showUI();
-    });
-    box.addEventListener("pointerleave", () => {
-      clearTimeout(hideTimer);
-      if (!v.paused && !drag) hideTimer = setTimeout(() => box.classList.remove("show-ui"), 400);
-    });
-    big.addEventListener("click", () => {
-      play();
-      flash("play");
-      showUI();
-    });
-    toggle.addEventListener("click", flip);
-    box.querySelector('[data-v="again"]').addEventListener("click", () => {
-      leaveAt = 0;
-      v.currentTime = 0;
-      said = -1;
-      play();
-      showUI();
-    });
-    const ratioAt = (e) => {
-      const r = seek.getBoundingClientRect();
-      return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-    };
-    const seekTo = (e) => {
-      const t = ratioAt(e) * dur();
-      v.currentTime = Math.min(t, dur() - 0.05);
-      paint(t);
-    };
-    const showTip = (e) => {
-      const r = ratioAt(e);
-      tip.hidden = false;
-      tip.textContent = mmss(r * dur());
-      tip.style.left = `${r * 100}%`;
-    };
-    seek.addEventListener("pointerdown", (e) => {
-      if (e.button > 0) return;
-      e.preventDefault();
-      seek.setPointerCapture(e.pointerId);
-      drag = { wasPlaying: !v.paused };
-      box.classList.add("dragging");
-      v.pause();
-      leaveAt = 0;
-      seekTo(e);
-      showTip(e);
-      showUI();
-    });
-    seek.addEventListener("pointermove", (e) => {
-      showTip(e);
-      if (drag) seekTo(e);
-    });
-    const endDrag = () => {
-      if (!drag) return;
-      const again = drag.wasPlaying;
-      drag = null;
-      box.classList.remove("dragging");
-      tip.hidden = true;
-      if (again) play();
-      paint();
-      showUI();
-    };
-    seek.addEventListener("pointerup", endDrag);
-    seek.addEventListener("pointercancel", endDrag);
-    seek.addEventListener("pointerleave", () => {
-      if (!drag) tip.hidden = true;
-    });
-    seek.addEventListener("keydown", (e) => {
-      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-      e.preventDefault();
-      e.stopPropagation();
-      v.currentTime = Math.max(0, Math.min(dur() - 0.05, v.currentTime + (e.key === "ArrowRight" ? 5 : -5)));
-      showUI();
-    });
-    const onKey = (e) => {
-      if (!box.isConnected || e.repeat) return;
-      if (e.target.closest?.("button, input, textarea, select")) return;
-      if (e.key === " " || e.key === "k" || e.key === "K" || e.key === "ㅏ") {
-        e.preventDefault();
-        flip();
-      }
-    };
-    addEventListener("keydown", onKey);
-    v.addEventListener("seeked", () => {
-      if (skipping) {
-        skipping = false;
-        // v7: if the jump failed (a server without Range requests sends the video back to 0:00),
-        // stop skipping and play the house scene instead of looping the first seconds forever
-        if (v.currentTime < VIDEO_SKIP.to - 0.5) {
-          noSkip = true;
-          said = Math.max(-1, due() - 1);
-          saidAt = 0;
-        }
-        return;
-      }
-      said = Math.max(-1, due() - 1);
-      saidAt = 0;
-    });
-    v.addEventListener("play", () => {
-      leaveAt = 0;
-      showUI();
-    });
-    v.addEventListener("pause", () => {
-      box.classList.add("show-ui");
-      clearTimeout(hideTimer);
-    });
-    v.addEventListener("ended", () => {
-      paint();
-      if (!logged) {
-        logged = true;
+    return playVideo(el, VIDEO, {
+      onEnd: () => {
         ctx2.log("pick", { text: "동기부여 영상을 끝까지 봤어요" });
-      }
-      chime("done");
-      leaveAt = performance.now() + 1200;
+        go();
+      },
+      onFail: () => ctx2.after(2500, go)
     });
-    v.addEventListener("error", () => {
-      box.classList.add("v-missing");
-      big.hidden = true;
-      ctx2.say("영상을 열지 못했어요. 연습하러 가요.");
-      ctx2.after(3500, () => {
-        ctx2.ready();
-        ctx2.next();
-      });
-    });
-    v.volume = 0.6;
-    play();
-    showUI();
-    return () => {
-      clearInterval(tick);
-      clearTimeout(hideTimer);
-      removeEventListener("keydown", onKey);
-      v.pause();
-      v.removeAttribute("src");
-      v.load();
-    };
+  },
+  // 영상 화면에서는 선생님이 따로 말하지 않는다
+  onHelp() {
   }
 };
 
@@ -14598,7 +14718,7 @@ choiceGroup(
   BUTTON_LOOKS,
   currentButton().id,
   "k-face",
-  (l) => `<span class="k-look-box" aria-hidden="true"><span class="k-look-mini k-options" data-look="${l.id}">${buttonSample}</span></span><span class="k-face-name">${l.name}</span>`,
+  (l) => `<span class="k-look-box" aria-hidden="true"><span class="k-look-mini k-options" data-look="${l.look || l.id}" data-art="${l.art || "1"}">${buttonSample}</span></span><span class="k-face-name">${l.name}</span>`,
   setButtonLook
 );
 choiceGroup(
@@ -14774,12 +14894,16 @@ $5("#settingsBack").addEventListener("click", () => {
 });
 // 설정 화면의 '저장됨' 표시
 function lsSet(k, v) {
+  const same = localStorage.getItem(k) === String(v);
   localStorage.setItem(k, v);
   savedPing();
+  if (!same) personalChanged(k);
 }
 function lsDel(k) {
+  const had = localStorage.getItem(k) != null;
   localStorage.removeItem(k);
   savedPing();
+  if (had) personalChanged(k);
 }
 var savedTimer = 0;
 function savedPing() {
@@ -14926,7 +15050,7 @@ $5("#voiceOptions").addEventListener("click", (e) => {
 });
 function paintTimes() {
   let group = "";
-  const shown = TIMINGS.filter((t) => !t.hide && t.id !== "symbolNear" && t.id !== "spongeZone"), order = [...new Set(shown.map((t) => t.group))];
+  const shown = TIMINGS.filter((t) => !t.hide && !["symbolNear", "spongeZone", "spongeNear"].includes(t.id)), order = [...new Set(shown.map((t) => t.group))];
   $5("#devTimes").innerHTML = order.flatMap((g) => shown.filter((t) => t.group === g)).map((t) => {
     const head = t.group === group ? "" : `<h2 class="k-dev-group">${t.group}</h2>`;
     group = t.group;
@@ -15117,8 +15241,9 @@ var calLast = 0;
 var calMsg = "";
 $5("#calTop").innerHTML = SYMBOLS.map((m) => `<option value="${m.id}">${m.glyph} ${m.name}</option>`).join("");
 function paintBowlCal() {
-  $5("#calZone").value = timing("spongeZone");
-  $5("#calZoneVal").textContent = timing("spongeZone") + "%";
+  paintArea();
+  $5("#calSpongeNear").value = timing("spongeNear");
+  $5("#calSpongeNearVal").textContent = timing("spongeNear") + "%";
   const ref = bowlRef();
   $5("#calTop").value = String(ref.top);
   $5("#calMirror").checked = ref.mirror;
@@ -15188,9 +15313,16 @@ $5("#calNear").addEventListener("input", (e) => {
   $5("#calNearVal").textContent = timing("symbolNear") + "%";
 });
 $5("#calNear").addEventListener("change", () => paintTimes());
-$5("#calZone").addEventListener("input", (e) => {
-  setTiming("spongeZone", +e.target.value);
-  $5("#calZoneVal").textContent = timing("spongeZone") + "%";
+$5("#calSpongeNear").addEventListener("input", (e) => {
+  setTiming("spongeNear", +e.target.value);
+  $5("#calSpongeNearVal").textContent = timing("spongeNear") + "%";
+});
+$5("#calSpongeNearSet").addEventListener("click", () => {
+  const sp = camLive?.sponge;
+  if (!sp?.found || performance.now() - sp.at > 1500) return void toast("카메라에 수세미가 보이지 않아요. 수세미를 카메라 앞에 대요", 3500);
+  setTiming("spongeNear", Math.min(60, Math.max(5, Math.floor(sp.size * 100 * 0.85))));
+  toast(`수세미 크기 ${Math.round(sp.size * 100)}% → ${timing("spongeNear")}%보다 크면 수세미로 봐요`, 3500);
+  paintBowlCal();
 });
 $5("#calNearSet").addEventListener("click", () => {
   const top = symbolCam.found[0];
@@ -15216,11 +15348,72 @@ function paintStream() {
   $5("#calStreamText").textContent = at.set ? `물줄기 자리: 가로 ${Math.round(at.x * 100)}% · 세로 ${Math.round(at.y * 100)}%` : "물줄기 자리: 아직 안 정했어요(화면 한가운데로 봐요)";
   $5("#calStreamReset").disabled = !at.set;
 }
+// 카메라 화면에서 할 일: stream(물줄기 자리 누르기) · area(수세미 범위 네모 그리기)
+var calMode = "stream", areaDrag = null;
+function setCalMode(m) {
+  calMode = m;
+  document.querySelectorAll("[data-calmode]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.calmode === m));
+}
+document.querySelectorAll("[data-calmode]").forEach((b) => b.addEventListener("click", () => setCalMode(b.dataset.calmode)));
+function paintArea() {
+  const a = spongeArea();
+  $5("#calAreaText").textContent = `수세미 범위: 가로 ${Math.round(a.w * 100)}% · 세로 ${Math.round(a.h * 100)}%` + (a.set ? " (직접 그림)" : " (아직 안 그렸어요. 물줄기 자리 둘레를 써요)");
+  $5("#calAreaReset").disabled = !a.set;
+}
+function saveArea(a) {
+  const r = (v) => Math.round(v * 1e3) / 1e3;
+  lsSet(window.CamLearn.AREA_KEY, JSON.stringify({ x: r(a.x), y: r(a.y), w: r(a.w), h: r(a.h) }));
+  paintArea();
+}
+$5("#calAreaReset").addEventListener("click", () => {
+  lsDel(window.CamLearn.AREA_KEY);
+  paintArea();
+});
+var calAt = (e) => {
+  const cv = $5("#calCam"), b = cv.getBoundingClientRect(), g = camFrame(cv);
+  return { x: ((e.clientX - b.left) * cv.width / b.width - g.ox) / g.dw, y: ((e.clientY - b.top) * cv.height / b.height - g.oy) / g.dh, px: cv.width / b.width / g.dw, py: cv.height / b.height / g.dh };
+};
+var in01 = (v) => Math.min(1, Math.max(0, v));
+// 누른 곳: 모서리(크기 바꾸기) · 네모 안(옮기기) · 그 밖(새로 그리기)
+function areaGrab(p, a) {
+  const nx = 16 * p.px, ny = 16 * p.py;
+  if (a.set) for (const cx of [0, 1]) for (const cy of [0, 1]) if (Math.abs(p.x - a.x - cx * a.w) < nx && Math.abs(p.y - a.y - cy * a.h) < ny) return { kind: "size", fx: a.x + (1 - cx) * a.w, fy: a.y + (1 - cy) * a.h };
+  if (a.set && p.x > a.x && p.x < a.x + a.w && p.y > a.y && p.y < a.y + a.h) return { kind: "move", dx: p.x - a.x, dy: p.y - a.y, w: a.w, h: a.h };
+  return { kind: "size", fx: in01(p.x), fy: in01(p.y) };
+}
+$5("#calCam").addEventListener("pointerdown", (e) => {
+  if (calMode !== "area" || !symbolCam.on) return;
+  e.preventDefault();
+  const p = calAt(e);
+  areaDrag = { ...areaGrab(p, spongeArea()), box: null };
+  e.currentTarget.setPointerCapture(e.pointerId);
+});
+$5("#calCam").addEventListener("pointermove", (e) => {
+  if (calMode !== "area" || !symbolCam.on) return void (e.currentTarget.style.cursor = "");
+  const p = calAt(e), d = areaDrag;
+  if (!d) {
+    const g = areaGrab(p, spongeArea());
+    e.currentTarget.style.cursor = g.kind === "move" ? "move" : "crosshair";
+    return;
+  }
+  if (d.kind === "move") d.box = { x: Math.min(1 - d.w, Math.max(0, p.x - d.dx)), y: Math.min(1 - d.h, Math.max(0, p.y - d.dy)), w: d.w, h: d.h };
+  else {
+    const x = in01(p.x), y = in01(p.y);
+    d.box = { x: Math.min(x, d.fx), y: Math.min(y, d.fy), w: Math.abs(x - d.fx), h: Math.abs(y - d.fy) };
+  }
+});
+for (const type of ["pointerup", "pointercancel"]) $5("#calCam").addEventListener(type, () => {
+  const b = areaDrag?.box;
+  areaDrag = null;
+  if (type === "pointerup" && b && window.CamLearn.okArea(b)) saveArea(b);
+});
 $5("#calCam").addEventListener("click", (e) => {
-  if (!symbolCam.on) return;
-  const cv = e.currentTarget, b = cv.getBoundingClientRect(), g = camFrame(cv);
-  const x = ((e.clientX - b.left) * cv.width / b.width - g.ox) / g.dw, y = ((e.clientY - b.top) * cv.height / b.height - g.oy) / g.dh;
-  if (x >= 0 && x <= 1 && y >= 0 && y <= 1) saveStream(x, y);
+  if (!symbolCam.on || calMode !== "stream") return;
+  const { x, y } = calAt(e);
+  if (x >= 0 && x <= 1 && y >= 0 && y <= 1) {
+    saveStream(x, y);
+    paintArea();
+  }
 });
 $5("#calCam").addEventListener("keydown", (e) => {
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
@@ -15442,18 +15635,39 @@ function drawCamPreview(cv) {
   c.fill();
   c.stroke();
   // 수세미를 볼 가운데 영역(파란 점선) · 찾은 수세미(초록 = 물줄기 아래, 노랑 = 보이지만 아님)
-  if (camLive?.spongeModel) {
-    const z = timing("spongeZone") / 100;
+  if (camLive) {
+    const a = areaDrag?.box || spongeArea(), ax = ox + dw * a.x, ay = oy + dh * a.y, on = calMode === "area";
     c.setLineDash([8, 6]);
     c.strokeStyle = "#5ac8fa";
-    c.lineWidth = 2;
-    c.strokeRect(ox + dw * (at.x - z / 2), oy + dh * (at.y - z / 2), dw * z, dh * z);
+    c.lineWidth = on ? 3.5 : 2;
+    c.strokeRect(ax, ay, dw * a.w, dh * a.h);
     c.setLineDash([]);
+    if (on) {
+      c.fillStyle = "rgba(90,200,250,0.16)";
+      c.fillRect(ax, ay, dw * a.w, dh * a.h);
+      c.fillStyle = "#fff";
+      for (const px of [ax, ax + dw * a.w]) for (const py of [ay, ay + dh * a.h]) {
+        c.fillRect(px - 6, py - 6, 12, 12);
+        c.strokeRect(px - 6, py - 6, 12, 12);
+      }
+    }
     const sp = camLive.sponge;
     if (sp.box && sp.found && performance.now() - sp.at < 800) {
       c.strokeStyle = sp.seen ? "#34c759" : "#ffd60a";
       c.lineWidth = 4;
-      c.strokeRect(ox + sp.box.x * dw, oy + sp.box.y * dh, sp.box.w * dw, sp.box.h * dh);
+      if (sp.quad) {
+        c.beginPath();
+        sp.quad.forEach((q, i) => c[i ? "lineTo" : "moveTo"](ox + q.x * dw, oy + q.y * dh));
+        c.closePath();
+        c.stroke();
+        c.fillStyle = c.strokeStyle;
+        for (const q of sp.quad) {
+          c.beginPath();
+          c.arc(ox + q.x * dw, oy + q.y * dh, 6, 0, TAU);
+          if (q.hidden) c.stroke();
+          else c.fill();
+        }
+      } else c.strokeRect(ox + sp.box.x * dw, oy + sp.box.y * dh, sp.box.w * dw, sp.box.h * dh);
     }
   }
   // 기준 크기 고리(오른쪽 아래)
@@ -15518,6 +15732,8 @@ $5("#devReset").addEventListener("click", () => {
   if (devTab === "cam") {
     setTiming("symbolNear", TIMINGS.find((x) => x.id === "symbolNear").def);
     setTiming("spongeZone", TIMINGS.find((x) => x.id === "spongeZone").def);
+    setTiming("spongeNear", TIMINGS.find((x) => x.id === "spongeNear").def);
+    lsDel(window.CamLearn.AREA_KEY);
     lsDel(STREAM_STORE);
     symbolCam.clearLand();
     return paintBowlCal();
@@ -15556,7 +15772,7 @@ $5("#devBack").addEventListener("click", () => {
   setIndex.build();
   $5("#devBtn").focus();
 });
-var SCREENS = ["#people", "#records", "#introStart", "#modeSelect", "#appSettings", "#devSettings", "#start", "#summary", "#leaveAsk", "#kitConnect", "#realConnect", "#kitLevel"];
+var SCREENS = ["#people", "#records", "#introStart", "#modeSelect", "#appSettings", "#devSettings", "#start", "#summary", "#leaveAsk", "#kitConnect", "#realConnect", "#kitLevel", "#kitGuide"];
 var HERO_SCREENS = ["#people", "#records", "#introStart", "#modeSelect", "#appSettings", "#devSettings", "#start", "#kitConnect", "#realConnect", "#kitLevel"];
 function show(id) {
   // 시작 이야기를 껐으면 학습자 목록을 읽기 전에 한 번 불린다 → 그때는 아래 learner.js 끝에서 다시 부른다
@@ -15725,6 +15941,9 @@ var kit = new Kit();
 var bowl = new BowlView($5("#bowl"));
 // 키트 연습 안내는 한 번에 한 줄씩 보여 주고 말한다
 kitTeacher.oneLine = true;
+// 화면 · 실전 연습도 한 문장씩 보여 주고, 하던 말은 끝까지 한 뒤에 다음 말을 한다
+for (const t of [teacher, realTeacher]) t.oneLine = t.polite = true;
+introTeacher.polite = true;
 var practice = new KitPractice($5("#kitPractice"), kitTeacher, ui, kit, bowl);
 var connect = new KitConnect($5("#kitConnect"), kit, bowl, kitCfg);
 var markerCam = new MarkerCam(kit);
@@ -15732,7 +15951,7 @@ connect.markerCam = markerCam;
 var symbolCam = new SymbolCam(kit);
 connect.symbolCam = symbolCam;
 // v7: 카메라 학습(수세미 찾기). js/camlearn.js가 없으면 수세미 단계는 예전처럼 안내만 한다
-var camLive = window.CamLearn ? new window.CamLearn.Live(() => kit.camera.status === "on" ? kit.video : null, () => timing("spongeZone") / 100, streamPoint, () => timing("spongeNear") / 100) : null;
+var camLive = window.CamLearn ? new window.CamLearn.Live(() => kit.camera.status === "on" ? kit.video : null, spongeArea, () => timing("spongeNear") / 100) : null;
 practice.camLive = camLive;
 connect.camLive = camLive;
 kit.onChange = () => {
@@ -15767,22 +15986,28 @@ link.init().then((s) => {
   const url = s.teacherUrls?.[0] || s.localUrl;
   box.innerHTML = `선생님 PC에서 <code>${url}</code>을 열고 번호 <b class="code">${s.code}</b>를 넣어요.`;
 });
-function openConnect() {
+function openConnect(keep = false) {
+  // 키트를 새로 연결하러 오면 사용법 영상도 다시 보여 준다
+  if (!keep) guideDone = false;
+  // 마우스로 미리 하던 것이 남아 있으면 끝내고, 늘 진짜 키트를 연결하는 화면을 연다
+  if (kit.simulated) kit.stopSim();
   screen = "kit-connect";
   stage(true);
-  connect.open();
+  connect.open(keep === true);
   show("#kitConnect");
 }
-connect.onReady = () => kitTeacher.speak("연결됐어요. 수세미를 그릇에 대요.");
-connect.onChecked = () => {
-  if (connect.needAlign() && !pose3.aligned) {
-    const name = SYMBOLS[bowlRef().top]?.name || "세모";
-    kitTeacher.speak(`${name}${subJosa(name)} 화면 쪽을 보게 놓아요. 맞췄어요를 눌러요.`);
-  } else kitTeacher.speak("잘 됐어요. 다음을 눌러요.");
+var onConnect = () => screen === "kit-connect";
+var topMark = () => {
+  const name = SYMBOLS[bowlRef().top]?.name || "세모";
+  return `${name}${subJosa(name)}`;
 };
+// 이 화면의 말은 앞의 말이 끝난 뒤에 한다(연결 → 방향 맞추기 → 수세미 대기가 빨리 이어져도 잘리지 않게)
+connect.onReady = () => kitTeacher.speakNext(connect.needAlign() && !pose3.aligned ? `연결됐어요. ${topMark()} 화면 쪽을 보게 놓아요. 맞췄어요를 눌러요.` : "연결됐어요. 수세미를 그릇에 대요.", onConnect);
+connect.onChecked = () => kitTeacher.speakNext("잘 됐어요. 다음을 눌러요.", onConnect);
+connect.onUpsideDown = () => kitTeacher.speakNext("안쪽이 보이게 뒤집어요. 그리고 맞췄어요를 눌러요.", onConnect);
 connect.onAligned = () => {
   chime("tick");
-  kitTeacher.speak("잘 맞췄어요. 다음을 눌러요.");
+  kitTeacher.speakNext(connect.passed ? "잘 맞췄어요. 다음을 눌러요." : "잘 맞췄어요. 수세미를 그릇에 대요.", onConnect);
 };
 connect.onStart = () => afterConnect();
 $5("#kitConnectBack").addEventListener("click", () => {
@@ -15886,9 +16111,39 @@ $5("#soundOptions").addEventListener("click", (e) => {
 paintSounds();
 // 키트 연결(또는 다시 하기) 다음: 난이도 화면 또는 고른 난이도로 바로 시작
 function afterConnect() {
-  if (settings.levelScreen === "skip") return startKitPractice();
+  if (settings.levelScreen === "skip") return openKitGuide(() => openConnect(true));
   openLevel();
 }
+// v9(12-16): 키트 사용법 영상. 연결 · 방향 맞추기가 끝나고 연습을 시작하기 바로 앞에 한 번 보여 준다.
+// 파일(assets/video/kit_guide.mp4)이 없거나, 끝난 화면에서 '다시 하기'로 온 것이면 바로 연습한다
+var guideStop = null, guideBack = null, guideDone = false;
+function closeKitGuide() {
+  guideStop?.();
+  guideStop = null;
+}
+async function openKitGuide(back) {
+  const from = screen;
+  if (guideDone || !await videoExists(KIT_VIDEO.src)) return void (screen === from && startKitPractice());
+  if (screen !== from) return;
+  closeKitGuide();
+  stopSpeech();
+  guideBack = back;
+  screen = "kit-guide";
+  stage(true);
+  show("#kitGuide");
+  guideStop = playVideo($5("#kitGuideMain"), KIT_VIDEO, { onEnd: endKitGuide, onFail: endKitGuide });
+}
+function endKitGuide() {
+  if (screen !== "kit-guide") return;
+  guideDone = true;
+  closeKitGuide();
+  startKitPractice();
+}
+$5("#kitGuideSkip").addEventListener("click", endKitGuide);
+$5("#kitGuideBack").addEventListener("click", () => {
+  closeKitGuide();
+  guideBack?.();
+});
 function openLevel() {
   screen = "kit-level";
   stage(true);
@@ -15898,16 +16153,16 @@ function openLevel() {
   fillIcons(box);
   $5("#kitLevelNote").textContent = byHits ? "물에 대는 단계는 수도꼭지 카메라로 보고 넘어가요. 거품 내기 · 물기 짜기는 화면이 안내해요." : "";
   show("#kitLevel");
-  kitTeacher.speak("하나를 골라요.");
+  kitTeacher.speakNext("하나를 골라요.", () => screen === "kit-level");
   box.querySelector(".main")?.focus();
 }
 $5("#kitLevels").addEventListener("click", (e) => {
   const b = e.target.closest("[data-level]");
   if (!b) return;
   saveKitLevel(b.dataset.level);
-  startKitPractice();
+  openKitGuide(openLevel);
 });
-$5("#kitLevelBack").addEventListener("click", openConnect);
+$5("#kitLevelBack").addEventListener("click", () => openConnect(true));
 function startKitPractice() {
   // v8: 새 연습을 시작할 때 카메라가 정말 그림을 보내는지 보고, 멈췄으면 다시 연결한다(꺼져 있으면 켠다)
   kit.ensureCamera(true);
@@ -16113,6 +16368,7 @@ function goHome() {
   else if (screen === "virtual") saveRun(game.realMode ? "real" : "virtual", game.log, false);
   else if (screen === "real") saveRun("real", real.log, false);
   if (intro.active) intro.close();
+  closeKitGuide();
   screen = "mode";
   paused = false;
   stopSpeech();
@@ -16127,8 +16383,8 @@ function goHome() {
   bowl.reset();
   stage(true);
   fullStage(false);
-  // v8: 학습자가 둘 이상이면 처음 화면으로 올 때마다 누가 연습하는지 다시 묻는다
-  whoAsked = false;
+  pullSettings(people.now);
+  // 누가 연습하는지는 앱을 켰을 때 한 번만 묻는다. 바꿀 때는 이름 옆의 '바꾸기'를 누른다
   show("#modeSelect");
 }
 function askLeave() {
@@ -16176,29 +16432,82 @@ var nameMark = (name) => {
 var avaHTML = (p, cls = "") => `<span class="k-ava ${cls}" data-c="${p.c}" aria-hidden="true">${escapeHTML(nameMark(p.name))}</span>`;
 var personOf = (id) => people.list.find((p) => p.id === id);
 var savePeople = () => lsSet("people", JSON.stringify(people));
-function switchPerson(id) {
-  if (id === people.now) return;
+function personalNow() {
   const snap = {};
   for (const k of PERSON_KEYS) {
     const v = localStorage.getItem(k);
     if (v != null) snap[k] = v;
   }
-  lsSet(`set.${people.now || "guest"}`, JSON.stringify(snap));
-  const next = readJSON(`set.${id || "guest"}`, null);
-  // 처음 고르는 사람은 지금 설정 그대로 시작한다
-  if (next) for (const k of PERSON_KEYS) {
-    if (next[k] == null) lsDel(k);
+  return snap;
+}
+function putPersonal(next) {
+  setMoving = true;
+  for (const k of PERSON_KEYS) {
+    if (typeof next[k] !== "string") lsDel(k);
     else if (localStorage.getItem(k) !== next[k]) lsSet(k, next[k]);
   }
+  setMoving = false;
+}
+function switchPerson(id) {
+  if (id === people.now) return;
+  // 떠나는 사람의 아직 안 올린 설정을 먼저 올린다
+  pushSettings(true);
+  lsSet(`set.${people.now || "guest"}`, JSON.stringify(personalNow()));
+  const next = readJSON(`set.${id || "guest"}`, null);
+  // 처음 고르는 사람은 지금 설정 그대로 시작한다
+  if (next) putPersonal(next);
   people.now = id;
   savePeople();
   applyPersonal();
+  pullSettings(id);
+}
+// ---------- v9(12-16): 학습자 설정을 서버에 두고, 다른 컴퓨터에서 같은 학습자를 고르면 그대로 불러온다 ----------
+// 기록 표(itda_runs)에 who = "set.<번호>", t = 1 한 줄로 둔다(서버 표를 새로 만들지 않아도 된다).
+// 나중에 바꾼 쪽이 이긴다: setAt.<번호> = 이 컴퓨터에서 마지막으로 바꾼(또는 받은) 시각
+// 올리지 않는 것: 그릇 보정 · 카메라 · 시간 기준 같은 개발자 설정(컴퓨터 · 키트마다 다르다)
+var setMoving = false, setTimer = 0;
+var setAt = (id) => +localStorage.getItem(`setAt.${id}`) || 0;
+function personalChanged(k) {
+  if (!CLOUD_ON || setMoving || !PERSON_KEYS?.includes(k) || !people?.now) return;
+  localStorage.setItem(`setAt.${people.now}`, Date.now());
+  clearTimeout(setTimer);
+  setTimer = setTimeout(pushSettings, 1200);
+}
+async function pushSettings(onlyWaiting = false) {
+  if (!CLOUD_ON || onlyWaiting && !setTimer) return;
+  clearTimeout(setTimer);
+  setTimer = 0;
+  const id = people.now;
+  if (!id) return;
+  const u = setAt(id) || Date.now(), row = { t: 1, kind: "settings", u, v: personalNow() };
+  localStorage.setItem(`setAt.${id}`, u);
+  try {
+    await ItdaCloud.api.saveRun("set." + id, row);
+  } catch (err) {
+    console.warn("설정을 서버에 올리지 못했어요(다음에 다시 맞춰요)", err);
+  }
+}
+async function pullSettings(id) {
+  if (!CLOUD_ON || !id) return;
+  try {
+    const row = (await ItdaCloud.api.runs("set." + id)).find((r) => r?.kind === "settings" && r.v && typeof r.v === "object");
+    if (people.now !== id) return;
+    if (!row || setAt(id) > row.u) return void pushSettings();
+    if (row.u <= setAt(id)) return;
+    // 연습하는 중에는 바꾸지 않는다(첫 화면으로 돌아오면 다시 본다)
+    if (["kit", "real", "virtual"].includes(screen)) return;
+    putPersonal(row.v);
+    localStorage.setItem(`setAt.${id}`, row.u);
+    applyPersonal();
+  } catch (err) {
+    console.warn("설정을 불러오지 못했어요(이 컴퓨터의 설정을 써요)", err);
+  }
 }
 // 저장된 값을 다시 읽어 화면 · 목소리 · 연습 설정에 모두 적용한다
 function applyPersonal() {
   markSize = saved("look.mark", [MARK_SIZES[1], MARK_SIZES[0], MARK_SIZES[2]]);
   pctSize = saved("look.pct", [PCT_SIZES[1], PCT_SIZES[0], PCT_SIZES[2]]);
-  button = saved("look.button", BUTTON_LOOKS);
+  button = saved("look.button", [BUTTON_LOOKS[1], ...BUTTON_LOOKS]);
   font = saved("look.font", FONTS);
   theme = saved("look.theme", THEMES);
   icons = saved("look.icons", ICON_SETS);
@@ -16241,6 +16550,7 @@ function removePerson(id) {
   people.list = people.list.filter((p) => p.id !== id);
   savePeople();
   lsDel(`set.${id}`);
+  lsDel(`setAt.${id}`);
   lsDel(`rec.${id}`);
 }
 document.querySelectorAll("[data-person-add]").forEach((form) => form.addEventListener("submit", (e) => {
@@ -16334,7 +16644,7 @@ $5("#pcYes").addEventListener("click", () => {
   closePeople();
 });
 // ---------- v8 클라우드: 명단 · 기록 맞추기 ----------
-// 선생님 화면에서 만든 명단을 받아 이 컴퓨터의 명단으로 쓴다(사람마다 설정은 이 컴퓨터에 그대로)
+// 선생님 화면에서 만든 명단을 받아 이 컴퓨터의 명단으로 쓴다(사람마다 설정은 pullSettings가 맞춘다)
 async function syncCloudPeople(ask) {
   if (!CLOUD_ON) return;
   try {
@@ -16406,7 +16716,7 @@ if (CLOUD_ON) {
   document.documentElement.classList.add("cloud-mode");
   setInterval(flushCloudRuns, 2e4);
   link.onPeople = () => syncCloudPeople(false);
-  syncCloudPeople(true);
+  syncCloudPeople(true).then(() => pullSettings(people.now));
 }
 $5("#pcNo").addEventListener("click", () => {
   closeConfirm();
@@ -16430,7 +16740,7 @@ function teacherPickLearner(id) {
     closePeople();
   }
   toast(`선생님이 학습자를 ${p.name} 님으로 바꿨어요`, 4e3);
-  kitTeacher.speak(`${p.name} 님, 연습해요.`);
+  kitTeacher.speakNext(`${p.name} 님, 연습해요.`);
 }
 // 연습 화면 위쪽의 이름표(누가 연습 중인지)
 function paintWhoChips() {

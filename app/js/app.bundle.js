@@ -4421,15 +4421,15 @@ var TIMINGS = [
     note: "수세미를 꾹 쥐고 있어야 하는 시간(나눠서 쥐어도 더해요)"
   },
   {
-    id: "backSec",
+    id: "putSec",
     group: "키트: 수세미",
-    label: "수세미 제자리 안내",
+    label: "수세미 제자리에 두기",
     unit: "초",
     def: 5,
     min: 2,
-    max: 20,
+    max: 30,
     step: 0.5,
-    note: "수세미를 놓았는지는 알 수 없어서, 안내한 뒤 이 시간이 지나면 연습을 마쳐요"
+    note: "그릇을 다 닦은 뒤와 맨 끝에, 수세미를 제자리에 두라고 말하고 나서 기다리는 시간(수세미를 놓았는지는 키트가 알 수 없어요)"
   },
   {
     id: "guideSec",
@@ -4440,7 +4440,7 @@ var TIMINGS = [
     min: 5,
     max: 30,
     step: 1,
-    note: "물기 짜기 · 수세미 제자리처럼 카메라로 볼 수 없는 단계를 안내하고 다음으로 넘어가기까지의 시간(안내를 다 듣도록 5초보다 짧게는 못 해요)"
+    note: "물기 짜기처럼 카메라로 볼 수 없는 단계에서, 안내하는 말이 끝난 뒤 기다리는 시간"
   },
   {
     id: "foamSec",
@@ -4451,7 +4451,7 @@ var TIMINGS = [
     min: 5,
     max: 30,
     step: 1,
-    note: "수세미를 쥐었다 펴는 동안 화면에 남은 시간을 보여 주고 기다리는 시간"
+    note: "안내하는 말이 끝난 뒤, 수세미를 쥐었다 펴는 동안 기다리는 시간"
   },
   {
     id: "vScrubSec",
@@ -4485,6 +4485,17 @@ var TIMINGS = [
     max: 10,
     step: 0.1,
     note: "화면 연습에서 수세미를 꾹 누르고 있어야 하는 시간"
+  },
+  {
+    id: "stageEndSec",
+    group: "키트 안내",
+    label: "단계가 끝나고 쉬는 시간",
+    unit: "초",
+    def: 2.5,
+    min: 0,
+    max: 10,
+    step: 0.5,
+    note: "한 단계를 다 한 뒤 다음 단계 제목이 나오기까지, 다 한 모습을 보여 주며 기다리는 시간. 0이면 바로 넘어가요"
   },
   {
     id: "stageCardSec",
@@ -9589,6 +9600,9 @@ var BowlView = class {
       }
       case "away":
         return { x: Math.max(this.R * 0.8, nz.x - this.R * 1.28), y: this.cy, k: 1 };
+      // 수세미를 둘 바구니가 가리지 않게 그릇을 왼쪽으로 비켜 든다
+      case "aside":
+        return { x: Math.max(this.R * 0.82, this.cx - this.R * 1.12), y: this.cy, k: 0.8 };
       case "rest":
         return { ...this.px(SPOT.rest), k: SMALL };
       case "rack":
@@ -10513,6 +10527,8 @@ var KIT_ALL_STEPS = [
     kind: "squeeze",
     need: "foamCount",
     scene: ["rest", "hand", null],
+    // 세제 통이 없으니 화면에서 묻혔다고 먼저 알려 준다
+    pre: "세제를 묻혔어요.",
     say: "수세미를 꾹꾹 쥐어요.",
     help: ["수세미를 쥐어요.", "쥐었다 펴요."]
   },
@@ -10551,6 +10567,16 @@ var KIT_ALL_STEPS = [
     turn: "그릇을 뒤집어요.",
     wrong: "바깥쪽을 닦아요.",
     help: ["{남은} 남았어요.", "거기를 문질러요."]
+  },
+  // v7(12-15): 거품을 다 칠하면 수세미를 제자리에 두고 나서 헹군다(닦기의 마지막 일)
+  {
+    id: "spongeDown",
+    stage: "wipeOut",
+    label: "수세미 제자리에 두기",
+    kind: "release",
+    scene: ["aside", "hand", "home"],
+    say: "수세미를 제자리에 두어요.",
+    help: ["바구니에 넣어요.", "손을 떼요."]
   },
   {
     id: "rinseIn",
@@ -10616,7 +10642,7 @@ var KIT_ALL_STEPS = [
     label: "수세미 제자리",
     kind: "release",
     scene: ["rack", "hand", "home"],
-    say: "수세미를 제자리에 놓아요.",
+    say: "수세미를 제자리에 두어요.",
     help: ["바구니에 넣어요.", "손을 떼요."]
   }
   // 수세미에는 센서가 없다. 적시기 · 헹구기는 수도꼭지 카메라(학습한 수세미 모델)로 보고, 거품 내기 · 물기 짜기 · 제자리는 안내만 한다
@@ -10626,8 +10652,8 @@ var KIT_STEPS = KIT_ALL_STEPS;
 var KIT_STAGES = KIT_ALL_STAGES;
 // 기본 구성. 개발자 설정 > 난이도에서 고친 값은 이 컴퓨터(localStorage "kit.levels")에 따로 저장한다
 var KIT_LEVEL_DEFAULTS = [
-  { id: "easy", dots: 1, label: "쉬움", title: "그릇을 닦아요", desc: "그릇 안쪽 · 바깥쪽 여덟 곳을 닦아요", steps: ["wipeIn", "wipeOut"], hits: 5, zoneScale: 0.6, show: true },
-  { id: "normal", dots: 2, label: "보통", title: "닦고 헹궈요", desc: "여덟 곳을 닦고, 거품을 헹궈요", steps: ["wipeIn", "wipeOut", "rinseIn", "rinseOut"], hits: 10, zoneScale: 1, show: true },
+  { id: "easy", dots: 1, label: "쉬움", title: "그릇을 닦아요", desc: "그릇 안쪽 · 바깥쪽 여덟 곳을 닦아요", steps: ["wipeIn", "wipeOut", "spongeDown"], hits: 5, zoneScale: 0.6, show: true },
+  { id: "normal", dots: 2, label: "보통", title: "닦고 헹궈요", desc: "여덟 곳을 닦고, 거품을 헹궈요", steps: ["wipeIn", "wipeOut", "spongeDown", "rinseIn", "rinseOut"], hits: 10, zoneScale: 1, show: true },
   { id: "hard", dots: 3, label: "어려움", title: "처음부터 끝까지 해요", desc: "음식물 헹구기부터 수세미 정리까지 해요", steps: KIT_ALL_STEPS.map((s) => s.id), hits: 10, zoneScale: 1, show: true }
 ];
 var LEVEL_LIMITS = { hits: [1, 50, 1], zoneScale: [0.2, 3, 0.1] };
@@ -10676,10 +10702,13 @@ var RINSE_ALL_STEP = {
 // 난이도에서 고른 단계 → 실제로 할 단계(안쪽과 바깥쪽이 다 있을 때만 하나로 합친다)
 function stepsOf(lv) {
   let steps = KIT_ALL_STEPS.filter((s) => lv.steps.includes(s.id));
+  // 수세미 제자리에 두기는 마지막에 닦은 단계에 넣는다(닦기가 없으면 하지 않는다)
+  const lastWipe = steps.filter((s) => s.kind === "wipe").at(-1);
+  steps = steps.filter((s) => s.id !== "spongeDown" || lastWipe).map((s) => s.id === "spongeDown" ? { ...s, stage: lastWipe.stage } : s);
   if (wipeOrder.id !== "any") return steps;
   for (const [a, b, all] of [["wipeIn", "wipeOut", WIPE_ALL_STEP], ["rinseIn", "rinseOut", RINSE_ALL_STEP]]) {
     if (!lv.steps.includes(a) || !lv.steps.includes(b)) continue;
-    steps = steps.filter((s) => s.id !== b).map((s) => s.id === a ? all : s.stage === a ? { ...s, stage: all.stage } : s);
+    steps = steps.filter((s) => s.id !== b).map((s) => s.id === a ? all : s.stage === a || s.stage === b ? { ...s, stage: all.stage } : s);
   }
   return steps;
 }
@@ -10701,6 +10730,8 @@ function buildLevel(d, e = {}) {
     // 예전에 저장한 단계(여덟 곳을 한꺼번에 닦기 · 헹구기, 뒤집기, 수세미 들기)는 지금 단계로 바꿔 읽는다
     const OLD = { in: ["wipeIn"], out: ["wipeOut"], flip: [], wipeAll: ["wipeIn", "wipeOut"], rinseAll: ["rinseIn", "rinseOut"], spongeUp: ["wet"] };
     const want = e.steps.flatMap((id) => OLD[id] || [id]);
+    // sv 2: '수세미 제자리에 두기'가 생긴 뒤에 고른 단계. 그 전에 고른 것에는 닦기 뒤에 넣어 준다
+    if (!(e.sv >= 2) && want.some((id) => id === "wipeIn" || id === "wipeOut")) want.push("spongeDown");
     const ids = KIT_ALL_STEPS.map((s) => s.id).filter((id) => want.includes(id));
     if (ids.length) lv.steps = ids;
   }
@@ -10725,8 +10756,10 @@ function setLevelEdit(id, key, value) {
   const d = KIT_LEVEL_DEFAULTS.find((x) => x.id === id);
   if (!d) return;
   const e = levelEdits[id] = { ...levelEdits[id], [key]: value };
-  const same = Array.isArray(d[key]) ? JSON.stringify(buildLevel(d, { [key]: value })[key]) === JSON.stringify(d[key]) : buildLevel(d, { [key]: value })[key] === d[key];
+  if (key === "steps") e.sv = 2;
+  const same = Array.isArray(d[key]) ? JSON.stringify(buildLevel(d, { [key]: value, sv: 2 })[key]) === JSON.stringify(d[key]) : buildLevel(d, { [key]: value })[key] === d[key];
   if (same) delete e[key];
+  if (!e.steps) delete e.sv;
   if (!Object.keys(e).length) delete levelEdits[id];
   saveLevels();
 }
@@ -10750,7 +10783,7 @@ function useKitLevel(id) {
 // 그릇을 물에 대는 단계는 수도꼭지 카메라(문양 인식)가 켜져 있으면 실제로 본다.
 var GUIDED_KINDS = { water: 1, grip: 1, squeeze: 1, wring: 1, release: 1 };
 var at = (id) => KIT_STEPS.findIndex((s) => s.id === id);
-var TIMING_IDS = ["zoneSec", "foodZoneSec", "rinseZoneSec", "landRate", "flowRate", "foodAllSec", "rinseAllSec", "wetSec", "spongeWashSec", "guideSec", "foamSec", "backSec", "stageCardSec", "nagGapSec"];
+var TIMING_IDS = ["zoneSec", "foodZoneSec", "rinseZoneSec", "landRate", "flowRate", "foodAllSec", "rinseAllSec", "wetSec", "spongeWashSec", "guideSec", "foamSec", "putSec", "stageEndSec", "stageCardSec", "nagGapSec"];
 var NAG = { none: 5, pressOnly: 3, touch: 3, wrongSide: 3, noWater: 6, turnOver: 5, moveOn: 4, tilt: 4, tiltOther: 4, waterOther: 4, closer: 5, spongeOff: 4, otherSide: 5 };
 // 학습 기록의 '바로잡아 준 말': 다르게 하고 있어서 고쳐 준 것만 센다(아무것도 안 하고 있거나 물에 안 대서 재촉한 말은 빼고)
 var FIX_NAGS = { touch: 1, wrongSide: 1, turnOver: 1, tilt: 1, tiltOther: 1, waterOther: 1, closer: 1, spongeOff: 1, otherSide: 1 };
@@ -10781,6 +10814,7 @@ var SIM_HINT = {
   rack: "'건조대에 놓기'를 눌러요",
   spongeWash: "수세미를 물줄기로 끌어요",
   wring: "잠깐 기다려요",
+  spongeDown: "수세미 바구니를 눌러요",
   spongeBack: "수세미 바구니를 눌러요"
 };
 var $3 = (root, s) => root.querySelector(s);
@@ -10844,6 +10878,8 @@ var KitPractice = class {
     this.teacherHelped = {};
     this.helpPending = null;
     this.camless = false;
+    this.rest = null;
+    this.waterOn = false;
     this.cardStage = null;
     this.hideCard();
     this.startedAt = performance.now();
@@ -10907,6 +10943,7 @@ var KitPractice = class {
   }
   stop() {
     this.gate = null;
+    this.rest = null;
     this.hideCard();
     this.camEl.hidden = true;
     this.board.hide();
@@ -10974,8 +11011,9 @@ var KitPractice = class {
   // 정한 시간 동안 화면이 대신 보여 주고 넘어간다
   // 시간은 안내를 시작한 때부터 잰다(단계 중간에 카메라가 끊겨도 바로 넘어가지 않게)
   tickGuided(dt, step) {
-    this.guideT += dt;
-    const need = timing(step.kind === "squeeze" ? "foamSec" : "guideSec");
+    // 손으로 하는 일(거품 내기 · 물기 짜기 · 수세미 두기)의 시간은 말이 끝난 때부터 센다
+    if (step.kind === "water" || !this.teacher.talking) this.guideT += dt;
+    const need = timing(step.kind === "squeeze" ? "foamSec" : step.kind === "release" ? "putSec" : "guideSec");
     const r = Math.min(1, this.guideT / need);
     const s = this.s;
     if (step.kind === "water" && step.who === "bowl") {
@@ -11048,9 +11086,10 @@ var KitPractice = class {
     this.cardEl.hidden = true;
   }
   // 지금 할 일을 말한다. 끝까지 말해야 들은 것으로 본다(lineDue: 아직 다 못 들음 → 도와줘요 뒤에 다시 말한다)
-  tellLine() {
+  // pre: 할 일 앞에 한 번만 붙이는 말(수도꼭지를 열었어요 · 세제를 묻혔어요)
+  tellLine(pre = "") {
     this.lineDue = true;
-    this.teacher.say(this.line, "talk", () => this.lineDue = false);
+    this.teacher.say(`${pre} ${this.line}`.trim(), "talk", () => this.lineDue = false);
   }
   // 도와줘요 설명이 끝났을 때: 할 일이 잘렸거나 아직 못 들었으면 한 번 말한다.
   // 설명 중에 이미 하기 시작했거나(closeHelp), 설명에 같은 말이 들어 있었으면 말하지 않는다
@@ -11071,7 +11110,11 @@ var KitPractice = class {
     this.line = !this.sideOk ? step.turn : step.turn && !face && step.id !== "prewash" && step.id !== "wipeIn" ? `${step.turn} ${step.say}` : step.say;
     // 제목 화면에서 도와줘요를 눌렀으면(quiet) 설명이 끝난 뒤에 말한다
     this.lineDue = true;
-    if (!quiet) this.tellLine();
+    // 화면의 물은 물 단계에서만 나온다. 물 단계가 이어지면 틀어 둔 채로 둔다(waterOn)
+    const opens = step.kind === "water" && !this.waterOn;
+    this.waterOn = step.kind === "water";
+    this.opening = opens && !quiet;
+    if (!quiet) this.tellLine(opens ? "수도꼭지를 열었어요." : step.pre);
   }
   // 그릇의 어느 면이 위를 보는지(기울기 센서가 없으면 null)
   faceNow() {
@@ -11135,6 +11178,7 @@ var KitPractice = class {
     }
   }
   go(i, carry = {}) {
+    this.rest = null;
     this.index = i;
     const step = KIT_STEPS[i];
     this.idleT = 0;
@@ -11210,17 +11254,44 @@ var KitPractice = class {
     else if (step.id === "wring") s.wet = 0;
   }
   next(by = "signal", carry = {}) {
-    if (this.finished) return;
+    if (this.finished || this.rest) return;
     const step = KIT_STEPS[this.index];
     this.log.steps.push({ id: step.id, step: step.label, stage: step.stage, secs: Math.round((performance.now() - this.stepStarted) / 100) / 10, work: Math.round(this.workT * 10) / 10, hints: this.stepHelp, called: this.stepCalled, fixes: this.stepFix, guided: this.stepGuided, by });
     this.event("stepDone", { by });
     if (by !== "signal") this.helped[step.stage] = this.helped[step.stage] || by === "teacher";
     this.complete(step);
-    if (this.index + 1 >= KIT_STEPS.length) return this.finish();
+    const to = KIT_STEPS[this.index + 1], closes = step.kind === "water" && to?.kind !== "water";
+    if (!to) return this.finish(closes && by !== "teacher" ? "수도꼭지를 잠갔어요. " : "");
     chime("ok");
-    this.go(this.index + 1, carry);
+    // 큰 단계가 끝나면 정한 시간만큼 다 한 모습을 보여 주고 다음 제목으로 간다. 같은 단계 안에서는 네 곳을 다 한 표만 잠깐 보여 준다
+    const ends = to.stage !== step.stage, wait = timing("stageEndSec");
+    // 물을 다 썼으면 수도꼭지를 잠갔다고 말한다(쉬는 시간이 0이어도 이 말은 끝까지 한다)
+    const sec = by === "teacher" ? 0 : Math.max(closes ? 0.3 : 0, ends ? wait : closes || this.gaugeOf(step) ? Math.min(1, wait) : 0);
+    if (!sec) return this.go(this.index + 1, carry);
+    this.rest = { t: 0, wait: 0, sec, carry, closes };
+    if (closes) this.waterOn = false;
+    this.helpOpen = false;
+    this.lineDue = false;
+    this.flipHint = false;
+    this.tickCamWait(0, null);
+    this.paint(step, this.lastCam || { seen: null });
+    this.view.set({ target: null, active: [], pressed: false, wiping: false, flow: null });
+    const text = [closes && "수도꼭지를 잠갔어요.", ends && wait && "다 했어요."].filter(Boolean).join(" ");
+    if (text) this.teacher.say(text, ends ? "happy" : "talk");
   }
-  finish() {
+  // 쉬는 시간이 지나면 다음으로 간다. 하던 말이 있으면 끝까지 들은 때부터 센다(12초까지만 기다린다)
+  tickRest(dt) {
+    const r = this.rest;
+    if (this.teacher.talking && r.wait < 12) return void (r.wait += dt);
+    r.t += dt;
+    if (r.t >= r.sec) this.endRest();
+  }
+  endRest() {
+    const r = this.rest;
+    this.rest = null;
+    this.go(this.index + 1, r.carry);
+  }
+  finish(pre = "") {
     this.finished = true;
     chime("done");
     this.s.wet = 0;
@@ -11229,12 +11300,20 @@ var KitPractice = class {
     this.view.set({ gauge: null });
     this.board.hide();
     this.view.celebrate();
-    this.teacher.say("끝까지 했어요! 잘했어요!", "happy");
+    this.teacher.say(pre + "끝까지 했어요! 잘했어요!", "happy");
     const secs = Math.round((performance.now() - this.startedAt) / 1e3);
     const round = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 10) / 10]));
     Object.assign(this.log, { totalSecs: secs, helped: { ...this.helped }, teacherHelped: { ...this.teacherHelped }, contactSec: round(this.judge.contactSec), pressSec: round(this.judge.pressSec) });
     const count = (type) => this.log.events.filter((e) => e.type === type).length;
-    setTimeout(() => this.ui.showKitSummary?.({
+    // 칭찬을 끝까지 들은 뒤에 결과 화면으로 간다
+    const log = this.log, doneAt = performance.now();
+    const show = () => {
+      if (this.log !== log || !this.finished || this.root.hidden) return;
+      const t = performance.now() - doneAt;
+      if (this.paused || t < 2200 + timing("stageEndSec") * 400 || this.teacher.talking && t < 1e4) return void setTimeout(show, 200);
+      summary();
+    };
+    const summary = () => this.ui.showKitSummary?.({
       stages: KIT_STAGES,
       helped: this.helped,
       teacherHelped: this.teacherHelped,
@@ -11242,12 +11321,14 @@ var KitPractice = class {
       pressSec: Math.round(this.judge.totalPressSec()),
       counts: { hint: count("hint"), help: count("help") },
       log: this.log
-    }), 2200);
+    });
+    setTimeout(show, 2200);
   }
   // 지금 나야 할 소리(sfx.js): 물 단계에는 물소리, 닦고 있으면 닦는 소리, 거품 내기 · 물기 짜기에는 거품 소리
   sounds() {
     const step = KIT_STEPS[this.index];
     if (this.finished || this.paused || this.gate || this.card || !step || !this.working) return {};
+    if (this.rest) return { water: step.kind === "water" && !this.rest.closes };
     return { water: step.kind === "water", scrub: step.kind === "wipe" && performance.now() - (this.wipeAt || 0) < 500, foam: step.kind === "squeeze" || step.kind === "wring" };
   }
   // 매 화면마다
@@ -11266,6 +11347,10 @@ var KitPractice = class {
       if (!offline) this.pose.update(dt, sig.accel, sig.gyro);
       this.tickCard(dt);
       return;
+    }
+    if (this.rest) {
+      if (!offline) this.pose.update(dt, sig.accel, sig.gyro);
+      return this.tickRest(dt);
     }
     const step = KIT_STEPS[this.index];
     this.working = false;
@@ -11293,23 +11378,34 @@ var KitPractice = class {
     const camWhy = offline || guided ? null : this.camNeed(step);
     this.tickCamWait(dt, camWhy);
     this.working = !offline && !camWhy;
+    // "수도꼭지를 열었어요"가 끝나기 전에는 씻기지 않는다(이미 수도꼭지 아래에 대고 있으면 말이 잘리고 바로 끝나 버려서)
+    if (this.opening) this.opening = this.teacher.talking && this.stepT < 6 && this.teacher.text.textContent.includes("열었어요");
     if (guided) this.stepGuided = true;
-    else if (this.working) this.workT += dt;
-    if (camWhy) {
+    else if (this.working && !this.opening) this.workT += dt;
+    if (this.opening) {
+      if (!offline) this.pose.update(dt, sig.accel, sig.gyro);
+    } else if (camWhy) {
       // 카메라를 기다리는 동안에는 나아가지 않는다
     } else if (guided) this.tickGuided(dt, step);
     else if (step.kind === "pose") this.tickPose(dt, sig, step, offline);
     else if (step.kind === "wipe") this.tickWipe(dt, sig, step, offline);
     else if (step.kind === "water") this.tickWater(dt, sig, step, offline, edge);
     else this.tickGrip(dt, sig, step, edge);
-    if (this.finished || KIT_STEPS[this.index] !== step) return;
+    if (this.finished || this.rest || KIT_STEPS[this.index] !== step) return;
     this.tickAsk(dt, offline || guided || !!camWhy);
     // 안내만 하는 물 단계는 그릇 · 수세미를 물줄기 아래에 있는 모습으로 그린다
     this.paint(step, guided && step.kind === "water" ? { seen: step.who === "bowl" ? "bowl" : "scrub", zone: null } : sig.cam);
   }
   // 그릇 · 수세미가 화면 어디에 어떤 모습으로 있을지
   paint(step, cam) {
+    this.lastCam = cam;
     let [bowlPose, spongePose, cue] = step.scene;
+    // 수세미 두기: 기다리는 동안 화면의 수세미도 바구니로 옮겨 보여 준다
+    if (step.kind === "release" && (this.rest || this.guideT > timing("putSec") * 0.4)) spongePose = "home";
+    if (this.rest) {
+      cue = null;
+      bowlPose = { lifted: "held", resting: "rest", racked: "rack" }[step.want] || bowlPose;
+    }
     if (step.kind === "water") {
       const seen2 = cam.seen === (step.who === "bowl" ? "bowl" : "scrub");
       // v7: 실제 키트로 헹굴 때는 그릇을 늘 물줄기 아래에 그린다(카메라가 잠깐 놓쳐도 그릇이 빠졌다 들어갔다 하지 않게).
@@ -11330,7 +11426,7 @@ var KitPractice = class {
       spongePose,
       fixUnderStream: !this.kit.simulated,
       cue,
-      water: step.kind === "water",
+      water: step.kind === "water" && !this.rest?.closes,
       ...step.kind === "water" ? {} : { flow: null },
       waterZone: cam.seen === "bowl" ? cam.zone : null,
       gauge,
@@ -11560,7 +11656,7 @@ var KitPractice = class {
         if (this.holdT >= need) return this.next("signal");
       }
     } else if (step.kind === "release") {
-      if (!this.kit.simulated && this.stepT > timing("backSec")) this.next("signal");
+      if (!this.kit.simulated && this.stepT > timing("putSec")) this.next("signal");
     }
   }
   // 같은 상태로 오래 머물면 선생님이 한 번 더 알려 준다
@@ -11592,7 +11688,7 @@ var KitPractice = class {
   // 마우스가 지금 무엇을 대신하는지: wipe(닦기) · bowlWater(그릇을 끌어 물에) · spongeWater(수세미를 끌어 물에) · sponge(수세미 쥐기)
   simMode() {
     const step = KIT_STEPS[this.index];
-    if (this.finished || !step) return "none";
+    if (this.finished || this.rest || !step) return "none";
     if (step.kind === "wipe") return "wipe";
     if (step.kind === "water") return step.who === "bowl" ? "bowlWater" : "spongeWater";
     return step.kind === "pose" ? "none" : "sponge";
@@ -11603,7 +11699,7 @@ var KitPractice = class {
   }
   simHint() {
     const step = KIT_STEPS[this.index];
-    return this.finished || !step ? "" : this.flipHint ? "'그릇 뒤집기'를 눌러요" : SIM_HINT[step.id] || "";
+    return this.finished || this.rest || !step ? "" : this.flipHint ? "'그릇 뒤집기'를 눌러요" : SIM_HINT[step.id] || "";
   }
   // ---------- 연결 ----------
   updateConnection() {
@@ -11640,6 +11736,8 @@ var KitPractice = class {
     if (now - (this.helpAt || -1e4) < 800) return;
     this.helpAt = now;
     if (this.gate) return this.sayGate();
+    // 단계가 끝나고 쉬는 동안이면 다음 할 일을 설명한다
+    if (this.rest) this.endRest();
     if (this.card) this.endCard(true);
     if (this.asked) this.event("askHelpYes", { by: "button" });
     this.asked = false;
@@ -11717,6 +11815,7 @@ var KitPractice = class {
   remoteSkip() {
     if (this.finished) return;
     if (this.gate) return this.closeGate(this.kit.bowl.accel);
+    if (this.rest) return this.endRest();
     if (this.card) return this.endCard();
     const step = KIT_STEPS[this.index];
     this.helped[step.stage] = true;
@@ -11737,6 +11836,7 @@ var KitPractice = class {
     this.setStateBefore(i);
     this.view.side = "I";
     this.cardStage = null;
+    this.waterOn = false;
     this.go(i);
   }
   snapshot() {
@@ -14930,9 +15030,9 @@ $5("#devTimes").addEventListener("change", (e) => {
 });
 // v7: 개발자 설정 > 난이도 — 난이도마다 이름 · 하는 단계(안쪽 · 바깥쪽 등) · 문지르기 횟수 · 닿는 시간 배율 · 보이기
 var LEVEL_PRESETS = [
-  { name: "닦기만", steps: ["wipeIn", "wipeOut"] },
-  { name: "닦고 헹구기", steps: ["wipeIn", "wipeOut", "rinseIn", "rinseOut"] },
-  { name: "들고 닦고 헹구기", steps: ["lift2", "wipeIn", "wipeOut", "rinseIn", "rinseOut"] },
+  { name: "닦기만", steps: ["wipeIn", "wipeOut", "spongeDown"] },
+  { name: "닦고 헹구기", steps: ["wipeIn", "wipeOut", "spongeDown", "rinseIn", "rinseOut"] },
+  { name: "들고 닦고 헹구기", steps: ["lift2", "wipeIn", "wipeOut", "spongeDown", "rinseIn", "rinseOut"] },
   { name: "처음부터 끝까지", steps: null }
 ];
 function levelWarn(lv) {
@@ -15934,7 +16034,7 @@ var simKey = "";
 function refreshSim() {
   const s = kit.sim;
   if (!s || screen !== "kit") return;
-  const step = practice.finished ? null : practice.stepId;
+  const step = practice.finished || practice.rest ? null : practice.stepId;
   const flipWrong = step === "prewash" && s.pose === "flipped" || !!practice.flipHint;
   const next = flipWrong ? "simFlip" : SIM_NEXT[step] || "";
   const key = `${step}|${s.pose}|${next}`;

@@ -4604,7 +4604,7 @@ var TIMINGS = [
     min: 0,
     max: 10,
     step: 0.5,
-    note: "한 단계를 다 한 뒤 다음 단계 제목이 나오기까지, 다 한 모습을 보여 주며 기다리는 시간. 0이면 바로 넘어가요"
+    note: "한 단계를 다 한 뒤 다음 단계 제목이 나오기까지, 다 한 모습을 보여 주며 기다리는 시간. 수도꼭지를 잠그는 단계는 안내 말이 끝나면 바로 넘어가요. 0이면 바로 넘어가요"
   },
   {
     id: "stageCardSec",
@@ -4661,6 +4661,110 @@ function setTiming(id, value) {
 function resetTimings() {
   saved2 = {};
   store();
+}
+
+// js/fireworks.js
+// 맨 마지막에만: "잘했어요"와 함께 화면 전체에 폭죽(소리 없음). 누르기를 막지 않고, 화면을 누르면 바로 사라진다
+var END_LINE = "설거지를 끝냈어요! 잘했어요!";
+var stopFireworks = null;
+function fireworks(secs = 5) {
+  stopFireworks?.();
+  // 밝은 화면에서도 또렷하게 보이도록 어두운 막을 깔고 그 위에 그린다
+  const box = document.createElement("div"), cv = document.createElement("canvas"), c = cv.getContext("2d"), k = Math.min(2, devicePixelRatio || 1);
+  box.className = "fireworks";
+  box.setAttribute("aria-hidden", "true");
+  box.style.opacity = 0;
+  const word = document.createElement("p");
+  word.textContent = tintText("잘했어요!");
+  box.append(cv, word);
+  const W = innerWidth, H = innerHeight, S = Math.min(W, H);
+  cv.width = W * k;
+  cv.height = H * k;
+  c.scale(k, k);
+  document.body.append(box);
+  const COLORS = ["#FFE14D", "#FF7FB0", "#63CBFF", "#6BEFA8", "#FFA45C"], TAU2 = Math.PI * 2;
+  // 양옆 위쪽에서 번갈아 터진다(가운데 글씨를 덜 가리게). 번쩍이는 빛은 쓰지 않는다
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const SPOTS = [[0.2, 0.34], [0.8, 0.32], [0.5, 0.2], [0.16, 0.7], [0.84, 0.68], [0.34, 0.22], [0.67, 0.22], [0.14, 0.42], [0.86, 0.44], [0.5, 0.78], [0.3, 0.74], [0.7, 0.72]];
+  const shots = SPOTS.map(([x, y], i) => ({
+    x: x * W,
+    y: y * H,
+    at: still ? 0 : i * 0.26,
+    r: S * (0.27 + i % 3 * 0.04),
+    n: 60,
+    color: COLORS[i % 5],
+    color2: COLORS[(i + 2) % 5]
+  }));
+  const t0 = performance.now();
+  let raf = 0;
+  const end = () => {
+    cancelAnimationFrame(raf);
+    clearTimeout(timer);
+    removeEventListener("pointerdown", end, true);
+    box.remove();
+    if (stopFireworks === end) stopFireworks = null;
+  };
+  const draw = () => {
+    const t = (performance.now() - t0) / 1e3;
+    if (t > secs) return end();
+    // 막과 글씨는 부드럽게 나타났다가 사라진다
+    box.style.opacity = Math.min(1, t / 0.35, (secs - t) / 0.6);
+    c.clearRect(0, 0, W, H);
+    c.lineCap = "round";
+    for (const s of shots) {
+      const a = t - s.at, up = 0.45;
+      if (a < 0) continue;
+      if (!still && a < up) {
+        // 올라가는 불꽃
+        const p = 1 - (1 - a / up) ** 2, y = H + (s.y - H) * p;
+        c.globalAlpha = 0.9;
+        c.strokeStyle = s.color;
+        c.lineWidth = S * 0.012;
+        c.beginPath();
+        c.moveTo(s.x, y);
+        c.lineTo(s.x, y + S * 0.09 * (1 - p) + 6);
+        c.stroke();
+        continue;
+      }
+      const b = still ? 0.9 : a - up, life = 2, fade = still ? 1 : 1 - Math.max(0, b - 1.1) / (life - 1.1);
+      if (fade <= 0) continue;
+      const p = 1 - Math.exp(-3.2 * b), drop = S * 0.05 * b * b;
+      c.globalAlpha = fade;
+      for (let i = 0; i < s.n; i++) {
+        // 세 겹의 고리: 바깥은 길게, 안쪽은 짧게
+        const ring = i % 3, g = (i + ring * 0.33) / s.n * TAU2, R2 = s.r * p * [1, 0.7, 0.4][ring];
+        const x = s.x + Math.cos(g) * R2, y = s.y + Math.sin(g) * R2 + drop, q = [0.74, 0.7, 0.6][ring];
+        c.strokeStyle = c.fillStyle = ring === 1 ? s.color2 : s.color;
+        c.lineWidth = S * 0.011;
+        c.beginPath();
+        c.moveTo(s.x + Math.cos(g) * R2 * q, s.y + Math.sin(g) * R2 * q + drop * 0.8);
+        c.lineTo(x, y);
+        c.stroke();
+        c.beginPath();
+        c.arc(x, y, S * [0.012, 0.01, 8e-3][ring], 0, TAU2);
+        c.fill();
+      }
+    }
+    // 위에서 천천히 내려오는 색종이
+    if (!still) for (let i = 0; i < 70; i++) {
+      const a = t - 0.45 - i % 10 * 0.12;
+      if (a < 0) continue;
+      const y = -20 + a * H * (0.2 + i % 7 * 0.025), x = (i * 0.618 % 1) * W + Math.sin(a * 2 + i) * S * 0.03, z = S * (0.02 + i % 3 * 5e-3);
+      c.globalAlpha = 1;
+      c.fillStyle = COLORS[i % 5];
+      c.save();
+      c.translate(x, y);
+      c.rotate(a * 1.6 + i);
+      c.fillRect(-z / 2, -z * 0.3, z, z * 0.6);
+      c.restore();
+    }
+    raf = requestAnimationFrame(draw);
+  };
+  // 화면이 가려져 그리기가 멈춰도 남아 있지 않게 한다
+  const timer = setTimeout(end, secs * 1e3 + 500);
+  stopFireworks = end;
+  addEventListener("pointerdown", end, true);
+  draw();
 }
 
 // js/game.js
@@ -5500,8 +5604,8 @@ var Game = class extends Flow {
   finish() {
     this.finished = true;
     this.water = 0;
-    chime("done");
-    this.teacher.say("설거지를 끝까지 마쳤어요! 정말 잘했어요.", "happy");
+    this.teacher.say(END_LINE, "happy");
+    fireworks();
     this.ui.setStage("done");
     const secs = Math.round((performance.now() - this.startedAt) / 1e3);
     this.log.totalSecs = secs;
@@ -7278,8 +7382,8 @@ var RealPractice = class {
     this.finished = true;
     this.chk = null;
     this.rh?.stop();
-    chime("done");
-    this.teacher.say("끝까지 했어요! 정말 잘했어요.", "happy");
+    this.teacher.say(END_LINE, "happy");
+    fireworks();
     this.renderStages("done");
     this.paintDet();
     const secs = Math.round((performance.now() - this.startedAt) / 1e3);
@@ -11251,9 +11355,10 @@ var KitPractice = class {
     // 큰 단계가 끝나면 정한 시간만큼 다 한 모습을 보여 주고 다음 제목으로 간다. 같은 단계 안에서는 네 곳을 다 한 표만 잠깐 보여 준다
     const ends = to.stage !== step.stage, wait = timing("stageEndSec");
     // 물을 다 썼으면 수도꼭지를 잠갔다고 말한다(쉬는 시간이 0이어도 이 말은 끝까지 한다)
-    const sec = by === "teacher" ? 0 : Math.max(closes ? 0.3 : 0, ends ? wait : closes || this.gaugeOf(step) ? Math.min(1, wait) : 0);
+    // 잠갔다는 말을 하는 동안이 곧 쉬는 시간이라, 그때는 따로 더 쉬지 않는다
+    const sec = by === "teacher" ? 0 : closes ? Math.max(0.3, Math.min(1.2, wait)) : ends ? wait : this.gaugeOf(step) ? Math.min(1, wait) : 0;
     if (!sec) return this.go(this.index + 1, carry);
-    this.rest = { t: 0, wait: 0, sec, carry, closes };
+    this.rest = { t: 0, sec, carry, closes };
     if (closes) this.waterOn = false;
     this.helpOpen = false;
     this.lineDue = false;
@@ -11261,15 +11366,18 @@ var KitPractice = class {
     this.tickCamWait(0, null);
     this.paint(step, this.lastCam || { seen: null });
     this.view.set({ target: null, active: [], pressed: false, wiping: false, flow: null });
-    const text = [closes && "수도꼭지를 잠갔어요.", ends && wait && "다 했어요."].filter(Boolean).join(" ");
-    if (text) this.teacher.say(text, ends ? "happy" : "talk");
+    if (!closes) return;
+    // 하던 문장이 있으면 그 문장까지 마치고 말한다(중간에 끊기지 않게)
+    const T = this.teacher, polite = T.polite;
+    T.polite = true;
+    T.say("수도꼭지를 잠갔어요.", ends ? "happy" : "talk");
+    T.polite = polite;
   }
-  // 쉬는 시간이 지나면 다음으로 간다. 하던 말이 있으면 끝까지 들은 때부터 센다(12초까지만 기다린다)
+  // 쉬는 시간이 지나고 하던 말도 끝났으면 다음으로 간다(말은 12초까지만 기다린다). 말하는 동안에도 시간은 간다
   tickRest(dt) {
     const r = this.rest;
-    if (this.teacher.talking && r.wait < 12) return void (r.wait += dt);
     r.t += dt;
-    if (r.t >= r.sec) this.endRest();
+    if (r.t >= r.sec && (!this.teacher.talking || r.t > 12)) this.endRest();
   }
   endRest() {
     const r = this.rest;
@@ -11278,14 +11386,14 @@ var KitPractice = class {
   }
   finish(pre = "") {
     this.finished = true;
-    chime("done");
     this.s.wet = 0;
     this.s.soap = false;
     this.view.set({ bowlPose: "rack", spongePose: "home", cue: null, water: false, flow: null, sponge: { wet: 0, soap: 0, foam: 0, pressed: false } });
     this.view.set({ gauge: null });
     this.board.hide();
     this.view.celebrate();
-    this.teacher.say(pre + "끝까지 했어요! 잘했어요!", "happy");
+    this.teacher.say(pre + END_LINE, "happy");
+    fireworks();
     const secs = Math.round((performance.now() - this.startedAt) / 1e3);
     const round = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 10) / 10]));
     Object.assign(this.log, { totalSecs: secs, helped: { ...this.helped }, teacherHelped: { ...this.teacherHelped }, contactSec: round(this.judge.contactSec), pressSec: round(this.judge.pressSec) });
@@ -11363,8 +11471,8 @@ var KitPractice = class {
     const camWhy = offline || guided ? null : this.camNeed(step);
     this.tickCamWait(dt, camWhy);
     this.working = !offline && !camWhy;
-    // "수도꼭지를 열었어요"가 끝나기 전에는 씻기지 않는다(이미 수도꼭지 아래에 대고 있으면 말이 잘리고 바로 끝나 버려서)
-    if (this.opening) this.opening = this.teacher.talking && this.stepT < 6 && this.teacher.text.textContent.includes("열었어요");
+    // "수도꼭지를 열었어요"를 말하기 시작하면 바로 씻을 수 있다(다 들을 때까지 기다리지 않는다)
+    if (this.opening) this.opening = this.teacher.talking && this.stepT < 0.6;
     if (guided) this.stepGuided = true;
     else if (this.working && !this.opening) this.workT += dt;
     if (this.opening) {

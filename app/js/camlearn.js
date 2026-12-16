@@ -229,6 +229,45 @@
     }
     return keep;
   }
+  // ---------- 멀리 있어 작게 보이는 수세미 ----------
+  // 작업 영상(너비 200)에서는 흐려서 무늬가 안 남는다 → 원본에서 더 크게 뽑은 영상으로 물줄기 둘레만 훑는다.
+  // 작은 창은 싱크대 무늬를 수세미로 잘못 보기 쉬워서, 수세미가 없던 바로 앞 장면(ref)과 달라진 자리만 본다
+  const FAR_W = 480, FAR_SIZES = [0.1, 0.125, 0.16, 0.2, 0.25, 0.32, 0.4, 0.5];
+  function changeMap(img, ref) {
+    const { w, h, g } = img, n = w * h, d = new Float32Array(n);
+    for (let i = 0; i < n; i++) d[i] = g[i] - ref[i];
+    // 카메라가 저절로 밝기를 바꾼 만큼은 뺀다
+    const mid = Array.from(d.filter((_, i) => i % 17 === 0)).sort((a, b) => a - b), m = mid[mid.length >> 1] || 0;
+    const sum = new Float64Array((w + 1) * (h + 1));
+    for (let y = 0; y < h; y++) {
+      let row = 0;
+      for (let x = 0; x < w; x++) {
+        row += Math.abs(d[y * w + x] - m) > 0.07 ? 1 : 0;
+        sum[(y + 1) * (w + 1) + x + 1] = sum[y * (w + 1) + x + 1] + row;
+      }
+    }
+    // 상자(0~1) 안에서 달라진 점의 비율
+    return (bx, by, bw, bh) => {
+      const x0 = clamp(Math.round(bx * w), 0, w), y0 = clamp(Math.round(by * h), 0, h), x1 = clamp(Math.round((bx + bw) * w), 0, w), y1 = clamp(Math.round((by + bh) * h), 0, h);
+      const W = w + 1, area = Math.max(1, (x1 - x0) * (y1 - y0));
+      return (sum[y1 * W + x1] - sum[y0 * W + x1] - sum[y1 * W + x0] + sum[y0 * W + x0]) / area;
+    };
+  }
+  function detectFar(img, model, minSize, maxSize, at, z, changed) {
+    const m = Math.min(img.w, img.h);
+    let best = null;
+    for (const r of FAR_SIZES) {
+      if (r < minSize || r >= maxSize) continue;
+      const s = r * m, st = Math.max(2, s / 3);
+      for (let y = 0; y + s <= img.h + 0.01; y += st) for (let x = 0; x + s <= img.w + 0.01; x += st) {
+        if (z < 1 && (Math.abs((x + s / 2) / img.w - at.x) > z / 2 || Math.abs((y + s / 2) / img.h - at.y) > z / 2)) continue;
+        if (changed(x / img.w, y / img.h, s / img.w, s / img.h) < 0.5) continue;
+        const p = prob(model, featOf(patchOf(img, x, y, s)));
+        if (!best || p > best.p) best = { x, y, s, p };
+      }
+    }
+    return best;
+  }
   // 상자(0~1 비율) → 작업 영상의 정사각
   function squareOf(box, img) {
     const bw = box.w * img.w, bh = box.h * img.h, s = Math.max(bw, bh) * 1.05;
@@ -349,8 +388,12 @@
   // 찾은 수세미 상자의 가운데가 물줄기 자리(at, 안 정했으면 화면 가운데) 둘레 영역(가로 · 세로 z 비율) 안에 있어야 '물줄기 아래'
   const inZone = (box, z, at = { x: 0.5, y: 0.5 }) => !!box && (z >= 1 || Math.abs(box.x + box.w / 2 - at.x) <= z / 2 && Math.abs(box.y + box.h / 2 - at.y) <= z / 2);
   class Live {
-    constructor(getVideo, getZone = () => 1, getAt = () => void 0) {
+    constructor(getVideo, getZone = () => 1, getAt = () => void 0, getNear = null) {
       this.getVideo = getVideo;
+      this.getNear = getNear;
+      this.canvasFar = document.createElement("canvas");
+      this.ref = null;
+      this.lastR = 0;
       this.getAt = getAt;
       this.getZone = getZone;
       this.canvas = document.createElement("canvas");
@@ -379,15 +422,41 @@
     get spongeReady() {
       return !!this.spongeModel && !!this.video;
     }
+    // 수세미를 찾지 않는 동안의 장면(수세미가 없는 물줄기 자리)을 기억해 둔다. rate: 새 장면을 섞는 정도
+    keepRef(img, rate) {
+      if (!this.ref || this.ref.length !== img.g.length) this.ref = img.g.slice();
+      else for (let i = 0; i < this.ref.length; i++) this.ref[i] += (img.g[i] - this.ref[i]) * rate;
+    }
     tick(now) {
       const v = this.video, m = this.spongeModel;
+      if (v && m && this.getNear && !this.want.sponge) {
+        if (now - this.lastR < 500) return;
+        this.lastR = now;
+        const img = grayOf(v, m.work || WORK_W, this.canvas);
+        if (img) this.keepRef(img, 0.4);
+        return;
+      }
+      if (!v) this.ref = null;
       if (!v || !m || !this.want.sponge || now - this.lastS < 280) return;
       this.lastS = now;
       const img = grayOf(v, m.work || WORK_W, this.canvas);
-      const best = img && detect(img, m, 0.2)[0];
-      const size = best ? best.s / Math.min(img.w, img.h) : 0;
-      const box = best ? { x: best.x / img.w, y: best.y / img.h, w: best.s / img.w, h: best.s / img.h } : null;
-      const found = !!best && best.p >= m.thr, near = size >= (m.near || 0), mid = inZone(box, this.getZone(), this.getAt());
+      const sizeOf = (d, i) => d.s / Math.min(i.w, i.h), boxOf = (d, i) => ({ x: d.x / i.w, y: d.y / i.h, w: d.s / i.w, h: d.s / i.h });
+      let best = img && detect(img, m, 0.2)[0], size = best ? sizeOf(best, img) : 0, box = best ? boxOf(best, img) : null;
+      let found = !!best && best.p >= m.thr, near = size >= (m.near || 0), mid = inZone(box, this.getZone(), this.getAt());
+      // 모델 파일에 적힌 크기(m.near, 지금 모델은 화면 짧은 변의 44%)보다 작으면: 달라진 자리에서 다시 찾는다
+      if (img && this.getNear && !(found && near && mid)) {
+        if (!this.ref || this.ref.length !== img.g.length) this.keepRef(img, 1);
+        else {
+          const big = grayOf(v, Math.min(FAR_W, v.videoWidth), this.canvasFar);
+          const far = big && detectFar(big, m, this.getNear() * 0.99, m.near || 1, this.getAt() || { x: 0.5, y: 0.5 }, this.getZone(), changeMap(img, this.ref));
+          if (far && far.p >= m.thr) {
+            best = far;
+            size = sizeOf(far, big);
+            box = boxOf(far, big);
+            found = near = mid = true;
+          } else this.keepRef(img, 0.01);
+        }
+      }
       this.sponge = { p: best?.p || 0, size, box, found, near, mid, seen: found && near && mid, at: now };
     }
     get text() {

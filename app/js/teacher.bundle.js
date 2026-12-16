@@ -115,6 +115,61 @@ var timeText = (t) => {
   const d = new Date(t);
   return `${dayText(t)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 };
+// ---------- v9(12-16): 색 · 그림 ----------
+// 색은 학습자 앱 설정 > 색상을 따른다(기본 노랑). 다른 컴퓨터에서 열어도 학습자가 보내는 상태(s.theme)로 같아진다
+function applyTheme(t) {
+  if (!t || !["accent", "ink", "text", "hint", "line"].every((k) => /^#[0-9a-f]{6}$/i.test(t[k] || ""))) return;
+  const key = JSON.stringify(t);
+  if (applyTheme.key === key) return;
+  applyTheme.key = key;
+  const st = document.documentElement.style;
+  for (const [k, v] of [["accent", t.accent], ["accent-ink", t.ink], ["accent-text", t.text], ["hint", t.hint], ["accent-line", t.line]]) st.setProperty("--" + k, v);
+  try {
+    if (localStorage.getItem("itda.theme") !== key) localStorage.setItem("itda.theme", key);
+  } catch {
+  }
+}
+function storedTheme() {
+  try {
+    applyTheme(JSON.parse(localStorage.getItem("itda.theme") || "null"));
+  } catch {
+  }
+}
+storedTheme();
+addEventListener("storage", (e) => e.key === "itda.theme" && storedTheme());
+// 작은 그림(48 × 48): 단계 · 도움 · 말
+var pic = (s) => `<svg viewBox="0 0 48 48" aria-hidden="true">${s}</svg>`;
+var P_UP = '<path d="M7 24h34c0 10-7 16-17 16S7 34 7 24z" fill="#fff" stroke="#7C7C82" stroke-width="2.2" stroke-linejoin="round"/>';
+var P_DOWN = '<path d="M7 40h34c0-10-7-16-17-16S7 30 7 40z" fill="#fff" stroke="#7C7C82" stroke-width="2.2" stroke-linejoin="round"/>';
+var P_TAP = '<path d="M13 13V9a4 4 0 0 1 4-4h4a5 5 0 0 1 5 5v1" fill="none" stroke="#7C7C82" stroke-width="4" stroke-linecap="round"/>';
+var P_WATER = '<path d="M26 14v9M22 15v6M30 15v6" stroke="#3D9BE9" stroke-width="2.6" stroke-linecap="round"/>';
+var pSponge = (x, y, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-9" y="-6" width="18" height="12" rx="3" fill="#F39ABB" stroke="#C9628A" stroke-width="1.8"/><circle cx="-4" cy="-1" r="1.3" fill="#C9628A"/><circle cx="2" cy="2" r="1.3" fill="#C9628A"/><circle cx="5" cy="-2" r="1.1" fill="#C9628A"/></g>`;
+var P_BUB = '<g fill="#fff" stroke="#3D9BE9" stroke-width="1.8"><circle cx="13" cy="15" r="4"/><circle cx="35" cy="13" r="5"/><circle cx="24" cy="9" r="3"/></g>';
+var P_HAND = '<path d="M15 26V13a2.6 2.6 0 0 1 5.200 0v-3a2.600 2.600 0 0 1 5.200 0v2a2.600 2.600 0 0 1 5.200 0v4a2.600 2.600 0 0 1 5.200 0v13c0 8-5 13-11.500 13S14 39 11 33l-4-7c-1.500-3 2-5 4-3z" fill="#FFD9B8" stroke="#B87740" stroke-width="2" stroke-linejoin="round"/>';
+var P_BELL = '<path d="M24 8c-8 0-11 6-11 13 0 8-4 10-4 13h30c0-3-4-5-4-13 0-7-3-13-11-13z" fill="#FFB59B" stroke="#B23A0B" stroke-width="2.200" stroke-linejoin="round"/><path d="M19 38a5 5 0 0 0 10 0" fill="none" stroke="#B23A0B" stroke-width="2.400" stroke-linecap="round"/>';
+var PICS = {
+  pre: pic(P_TAP + P_WATER + '<g fill="#F08A3C"><circle cx="17" cy="22" r="2.600"/><circle cx="34" cy="21" r="2.200"/></g><path d="M11 21l3 2" stroke="#4FA35B" stroke-width="2.600" stroke-linecap="round"/>' + P_UP),
+  sponge: pic(P_BUB + '<g transform="translate(24 31) scale(1.600) translate(-24 -31)">' + pSponge(24, 31) + "</g>"),
+  wipeIn: pic(pSponge(24, 19, -14) + P_UP),
+  wipeOut: pic(P_DOWN + pSponge(33, 23, 38)),
+  rinseIn: pic(P_TAP + P_WATER + P_UP),
+  rinseOut: pic(P_TAP + '<path d="M26 14v6M22 15v5M30 15v5" stroke="#3D9BE9" stroke-width="2.600" stroke-linecap="round"/>' + P_DOWN),
+  tidy: pic('<g fill="#fff" stroke="#7C7C82" stroke-width="2.200"><ellipse cx="17" cy="23" rx="5" ry="12"/><ellipse cx="30" cy="23" rx="5" ry="12"/></g><path d="M6 30h36M9 30v9h30v-9M18 30v9M30 30v9" fill="none" stroke="#515154" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/>'),
+  clean: pic(pSponge(24, 19) + '<path d="M9 23h30l-3 17H12z" fill="#fff" stroke="#7C7C82" stroke-width="2.200" stroke-linejoin="round"/><path d="M18 28v8M24 28v8M30 28v8" stroke="#B5B5BA" stroke-width="2" stroke-linecap="round"/>'),
+  check: pic('<g transform="translate(-3 2)">' + P_UP + '</g><circle cx="30" cy="18" r="9" fill="#DDF0FF" stroke="#515154" stroke-width="2.600"/><path d="M37 25l6 7" stroke="#515154" stroke-width="3.600" stroke-linecap="round"/>'),
+  hand: pic(P_HAND),
+  bell: pic(P_BELL),
+  skip: pic('<path d="M10 11l16 13-16 13z" fill="#D9D9DE" stroke="#515154" stroke-width="2.200" stroke-linejoin="round"/><path d="M34 11v26" stroke="#515154" stroke-width="4" stroke-linecap="round"/>'),
+  clock: pic('<circle cx="24" cy="25" r="16" fill="#fff" stroke="#515154" stroke-width="2.400"/><path d="M24 15v10l7 5" fill="none" stroke="#515154" stroke-width="2.800" stroke-linecap="round" stroke-linejoin="round"/>'),
+  star: pic('<path d="M24 6l5.500 11.500 12.500 1.700-9.200 8.700 2.300 12.500L24 34.200 12.900 40.400l2.300-12.500L6 19.200l12.500-1.700z" fill="#FFD54A" stroke="#B98A00" stroke-width="2.200" stroke-linejoin="round"/>'),
+  thumb: pic('<path d="M16 22l7-14c4 0 5.500 3 4.500 7l-1 5h11c3 0 4.500 2.500 3.800 5l-3 11c-.600 2.400-2 4-5 4H16z" fill="#FFD9B8" stroke="#B87740" stroke-width="2.200" stroke-linejoin="round"/><rect x="7" y="21" width="9" height="20" rx="2.500" fill="#8DBDF0" stroke="#3F78B5" stroke-width="2"/>'),
+  slow: pic('<path d="M6 38h30c5 0 7-4 7-8v-8" fill="none" stroke="#7FA36B" stroke-width="6" stroke-linecap="round"/><path d="M40 20l-3-7M44 20l1-7" stroke="#7FA36B" stroke-width="2.200" stroke-linecap="round"/><circle cx="21" cy="24" r="13" fill="#FFD9A8" stroke="#B87740" stroke-width="2.200"/><path d="M21 24a4 4 0 1 1 4 4 8 8 0 1 1 4-13" fill="none" stroke="#B87740" stroke-width="2.200" stroke-linecap="round"/>'),
+  again: pic('<path d="M38 24a14 14 0 1 1-4.500-10.300" fill="none" stroke="#2F8F4E" stroke-width="4" stroke-linecap="round"/><path d="M35 5v10H25z" fill="#2F8F4E" stroke="#2F8F4E" stroke-width="2" stroke-linejoin="round"/>'),
+  talk: pic('<path d="M7 10h34v23H21l-9 8v-8H7z" fill="#fff" stroke="#515154" stroke-width="2.400" stroke-linejoin="round"/><path d="M15 19h18M15 25h11" stroke="#9A9AA0" stroke-width="2.600" stroke-linecap="round"/>')
+};
+Object.assign(PICS, { scrub: PICS.wipeIn, rinse: PICS.rinseIn, finish: PICS.tidy });
+var STAGE_NAME = { pre: "음식물 헹구기", sponge: "수세미 준비", wipeIn: "안쪽 닦기", wipeOut: "바깥쪽 닦기", rinseIn: "안쪽 헹구기", rinseOut: "바깥쪽 헹구기", tidy: "건조대에 놓기", clean: "수세미 정리" };
+document.querySelectorAll("[data-th]").forEach((el) => el.innerHTML = PICS[el.dataset.th]);
 function beep() {
   try {
     audio = audio || new AudioContext();
@@ -195,7 +250,7 @@ async function pollFrame(kind) {
   if (frameBusy[kind]) return;
   frameBusy[kind] = true;
   try {
-    if (!document.hidden && view === "live") {
+    if (!document.hidden) {
       const r = await api("/api/teacher/frame?kind=" + kind);
       if (r.status === 200) showFrame(kind, await r.blob());
       else if (r.status === 204) hideFrame(kind);
@@ -222,7 +277,7 @@ function hideFrame(kind) {
 function startLocal() {
   bus = new LocalBus();
   showMain();
-  setConn("away", "학습자 화면을 기다리는 중");
+  setConn("away", "기다리는 중");
   const wake = () => {
     try {
       audio = audio || new AudioContext();
@@ -242,7 +297,7 @@ function startLocal() {
   const ping = () => {
     if (!document.hidden) bus.post({ type: "watch" });
     const quiet = Date.now() - lastStateAt;
-    if (quiet > 3e3) setConn("away", lastStateAt ? "학습자 화면 응답 없음" : "학습자 화면을 기다리는 중");
+    if (quiet > 3e3) setConn("away", lastStateAt ? "응답 없음" : "기다리는 중");
     for (const kind of Object.keys(frameAt)) if (Date.now() - frameAt[kind] > 1e4) hideFrame(kind);
   };
   ping();
@@ -317,8 +372,8 @@ function paintTabs() {
   }
   // 지금 연습은 지금 고른(연습하는) 학습자에게만 있다
   const mine = tab && tab === now;
-  $("#viewSeg").hidden = !mine;
-  if (!mine && view === "live" && tab && (S || LOCAL)) {
+  paintMine(mine);
+  if (!mine && view === "live" && tab && (S || LOCAL || CLOUD)) {
     setView("rec");
     autoRec = true;
   } else if (mine && autoRec && !tabTouched) {
@@ -347,26 +402,32 @@ $("#tabs").addEventListener("click", (e) => {
   if (tab === whoId()) setView(view);
   else setView("rec");
 });
+// 왼쪽 화면은 늘 보이고 오른쪽 칸만 바뀐다. view: 지금 연습(돕기 · 이번 연습)이면 "live", 기록(변화 · 지난 기록 · 메모)이면 "rec"
 function setView(v) {
-  view = v;
-  $("#live").hidden = v !== "live";
-  $("#records").hidden = v !== "rec";
-  document.querySelectorAll("#viewSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
-  if (v !== "live") document.body.classList.remove("helping");
-  if (v === "rec") paintRecords(true);
-  else if (S) render({ ok: true, age: 0, state: S }, true);
+  setPanel(v === "live" ? LIVE_PANELS.includes(panel) ? panel : "help" : LIVE_PANELS.includes(panel) ? "trend" : panel);
 }
-$("#viewSeg").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-view]");
+var LIVE_PANELS = ["help", "log"];
+var panel = "help";
+function setPanel(p) {
+  panel = p;
+  view = LIVE_PANELS.includes(p) ? "live" : "rec";
+  $("#live").hidden = false;
+  document.querySelectorAll("[data-panel-box]").forEach((el) => el.hidden = el.dataset.panelBox !== p);
+  document.querySelectorAll("#panelTabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.panel === p)));
+  if (view === "rec") paintRecords(true);
+  if (S) render({ ok: true, age: 0, state: S }, true);
+}
+// 고른 학습자가 지금 연습하는 사람이 아니면: 화면 · 단계 · 돕기를 비운다
+function paintMine(mine) {
+  document.body.classList.toggle("not-mine", !mine);
+  document.querySelectorAll("#panelTabs button").forEach((b) => b.disabled = !mine && LIVE_PANELS.includes(b.dataset.panel));
+  if (!mine) paintLiveStrip();
+}
+$("#panelTabs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-panel]");
   if (!b) return;
   autoRec = false;
-  setView(b.dataset.view);
-});
-$("#toLive").addEventListener("click", () => {
-  tab = whoId();
-  tabTouched = false;
-  paintTabs();
-  setView("live");
+  setPanel(b.dataset.panel);
 });
 
 // ---------- 지금 연습 ----------
@@ -512,7 +573,7 @@ function paintLog() {
         return `<tr class="${slow ? "slow" : ""}"><td><span class="stg">${escapeHtml(STAGE_SHORT(d.g))}</span>${escapeHtml(d.l)}</td><td class="num">${fmt(d.s)}</td><td><div class="tags">${stepTags(by.get(d.l), d)}</div></td></tr>`;
       }).join("");
     }
-    html = html || '<tr class="empty"><td colspan="3">아직 기록이 없어요. 학습자가 연습을 시작하면 단계마다 걸린 시간과 도움이 쌓여요.</td></tr>';
+    html = html || '<tr class="empty"><td colspan="3">아직 기록이 없어요.</td></tr>';
     const tb = $("#logStepsBody");
     if (tb.dataset.html !== html) {
       tb.dataset.html = html;
@@ -558,97 +619,94 @@ function render(d, quiet = false) {
     return;
   }
   S = s;
-  if (!quiet) setConn(age < 3 ? "on" : "away", age < 3 ? "학습자 노트북 연결됨" : "학습자 화면 응답 없음");
+  applyTheme(s.theme);
+  if (!quiet) setConn(age < 3 ? "on" : "away", age < 3 ? "연결됨" : "응답 없음");
   for (const x of s.stages || []) stageNames[x.id] = x.label;
   paintTabs();
   paintCamChip(s);
-  const r = runLog(s);
-  if (view === "rec") {
-    paintLiveStrip();
-    if (s.recAt && s.recAt !== paintRecords.at) paintRecords();
-    document.body.classList.remove("helping");
-    $("#veil").hidden = true;
-    return;
-  }
-  // 지금 카드
+  runLog(s);
+  paintHelp(s);
+  if (view === "rec" && s.recAt && s.recAt !== paintRecords.at) paintRecords();
+  if (document.body.classList.contains("not-mine")) return;
+  // 지금
   const who = s.who;
   const ava = $("#nowAva");
   ava.dataset.c = who ? who.c : -1;
   ava.textContent = who ? nameMark(who.name) : "?";
   $("#stepLabel").textContent = s.finished ? "끝까지 마쳤어요" : s.step ? s.step.label : s.phase === "intro-gate" ? "시작 이야기 첫 화면" : s.phase === "mode" || s.phase === "setup" ? "연습을 고르는 중" : "시작 전";
   $("#elapsed").textContent = s.step || s.finished ? fmt(s.elapsed) : "";
-  const today = (s.todayN || 0) + (practicing() ? 1 : 0);
-  $("#nowSub").textContent = [who ? `${who.name} 님` : "이름 없이", taskText(s), s.levelLabel || "", today ? `오늘 ${today}번째` : ""].filter(Boolean).join(" · ");
+  $("#nowSub").textContent = [who ? `${who.name} 님` : "이름 없이", taskText(s), s.levelLabel || ""].filter(Boolean).join(" · ");
   $("#nHint").textContent = s.counts?.hint ?? 0;
   $("#nHelp").textContent = s.counts?.help ?? 0;
   $("#nSkip").textContent = s.counts?.skip ?? 0;
-  $("#switchBtn").disabled = !peopleList().length;
+  $("#switchBtn").hidden = !peopleList().length;
   // 학습자 화면 위에 지금 나오는 안내 문장
   const say = $("#sayLine");
   say.hidden = !s.say;
   say.textContent = s.say || "";
-  // 단계
+  // 단계 한 줄
   const stages = s.stages || [];
   const idx = s.finished ? stages.length : stages.findIndex((x) => x.id === s.stage);
   const ol = $("#stages");
-  const key = stages.map((x) => x.id).join(",");
+  ol.hidden = !stages.length;
+  const key = stages.map((x) => x.id + x.label).join(",");
   if (ol.dataset.key !== key) {
     ol.dataset.key = key;
-    ol.innerHTML = stages.map((x, i) => `<li><button type="button" data-stage="${x.id}" title="두 번 누르면 이 단계로 건너뛰어요">${i + 1} ${escapeHtml(x.label)}</button></li>`).join("");
+    ol.innerHTML = stages.map((x, i) => `<li><button type="button" data-stage="${escapeHtml(x.id)}" data-label="${escapeHtml(x.label)}" title="두 번 누르면 이 단계로 건너뛰어요"><span class="st-pic">${PICS[x.id] || `<b>${i + 1}</b>`}</span><span class="st-name">${escapeHtml(s.task === "kit" && STAGE_NAME[x.id] || x.label)}</span></button></li>`).join("");
   }
   [...ol.children].forEach((li, i) => {
     li.className = i < idx ? "done" : i === idx ? "now" : "";
+    if (i === idx) li.setAttribute("aria-current", "step");
+    else li.removeAttribute("aria-current");
   });
-  $("#progress").style.width = Math.round(Math.min(1, s.progress ?? (s.step ? s.step.index / s.step.total : 0)) * 100) + "%";
   const c = s.confirming;
   $("#confirmInfo").hidden = !c;
   $("#confirmBtn").hidden = !c;
   if (c) $("#confirmInfo").textContent = `'다 했어요'를 기다리는 중 · ${c.t}초`;
-  // 도움 요청: 빨간 막 + 원격으로 돕기 칸 강조 + [지금 갈게요] 깜빡임
+  $("#skipBtn").disabled = !practicing();
+  paintLog();
+}
+// 도움 요청: 어느 탭을 보고 있어도 빨간 테두리와 [지금 갈게요]가 나온다
+function paintHelp(s) {
   const h = s.helpPending;
   document.body.classList.toggle("helping", !!h);
   $("#veil").hidden = !h;
-  $("#goBtn").hidden = !h;
-  $("#alert").hidden = !h;
-  if (h) {
-    const n = s.counts?.help || 1;
-    $("#alert").innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>도움 요청${h.source === "thumbs" ? "(두 손 엄지 척)" : ""} · ${escapeHtml(h.step || "")} · ${n}번째 · ${fmt(Math.max(0, s.elapsed - h.t))} 전`;
-    const k = h.t + "|" + h.step;
-    if (k !== lastHelpKey) {
-      lastHelpKey = k;
-      beep();
-    }
+  $("#helpBar").hidden = !h;
+  if (!h) return;
+  $("#alert").textContent = `${s.who ? s.who.name + " 님이" : "학습자가"} 도움을 요청했어요`;
+  $("#alertSub").textContent = [h.step || "", h.source === "thumbs" ? "두 손 엄지 척" : "", fmt(Math.max(0, s.elapsed - h.t)) + " 전"].filter(Boolean).join(" · ");
+  const k = h.t + "|" + h.step;
+  if (k !== lastHelpKey) {
+    lastHelpKey = k;
+    beep();
   }
-  $("#skipBtn").disabled = !practicing();
-  if (r || !runs.length) paintLog();
 }
 function paintCamChip(s) {
   const c = s.cam || { on: !!s.camera, health: s.camera ? "ok" : "off" };
   const chip = $("#camChip"), st = $("#camState");
-  const label = c.label ? ` · ${c.label}` : "";
-  const fresh = frameAt.camera ? (Date.now() - frameAt.camera) / 1e3 : null;
-  let state = "off", text = "카메라 꺼짐";
-  if (c.health === "retry") state = "retry", text = "카메라 다시 연결 중";
-  else if (c.health === "lost") state = "lost", text = "카메라 멈춤 · 다시 켜야 해요";
-  else if (c.on) state = "on", text = `카메라 · 그림 ${c.ago != null ? c.ago.toFixed(1) : fresh != null ? fresh.toFixed(1) : "-"}초 전`;
-  chip.hidden = !c.on && c.health !== "lost" && s.phase !== "kit-connect" && s.phase !== "kit" && s.phase !== "real";
+  const state = c.health === "retry" ? "retry" : c.health === "lost" ? "lost" : c.on ? "on" : "off";
+  const text = state === "retry" ? "카메라 다시 연결 중" : state === "lost" ? "카메라 멈춤 · 다시 켜야 해요" : "";
+  // 문제가 있을 때만 알린다
+  chip.hidden = !text;
   chip.dataset.state = state;
   chip.textContent = text;
-  st.hidden = state === "off";
+  st.hidden = !text;
   st.dataset.state = state;
-  st.textContent = state === "on" ? "그림이 들어와요" : text;
+  st.textContent = text;
   st.title = c.label || "";
-  $("#camCap").textContent = s.task === "real" || s.phase === "real" ? "학습자 카메라 · 싱크대" : s.task === "kit" || /^kit/.test(s.phase || "") ? "학습자 카메라 · 수도꼭지" : "학습자 카메라";
 }
+// 고른 학습자가 연습하고 있지 않을 때의 '지금' 칸
 function paintLiveStrip() {
-  const on = practicing() && tab !== whoId();
-  const box = $("#liveStrip");
-  box.hidden = !practicing();
-  if (!practicing()) return;
-  const who = S.who ? `${S.who.name} 님이` : "이름 없이";
-  $("#liveStripWho").textContent = `${who} 지금 연습 중이에요`;
-  $("#liveStripWhat").textContent = [S.step?.label, fmt(S.elapsed), `도와줘요 ${S.counts?.hint ?? 0}`, `선생님 호출 ${S.counts?.help ?? 0}`].filter(Boolean).join(" · ") + (S.helpPending ? " · 도움 요청!" : "");
-  box.dataset.other = on ? "1" : "";
+  if (!document.body.classList.contains("not-mine")) return;
+  const p = tab ? personOf(tab) : null, ava = $("#nowAva");
+  ava.dataset.c = p?.c ?? -1;
+  ava.textContent = p && p.id !== GUEST ? nameMark(p.name) : "?";
+  $("#stepLabel").textContent = p ? p.id === GUEST ? "이름 없이" : `${p.name} 님` : "기다리는 중";
+  $("#nowSub").textContent = p ? "지금은 연습하고 있지 않아요" : "";
+  $("#elapsed").textContent = "";
+  $("#switchBtn").hidden = true;
+  $("#switchBox").hidden = true;
+  $("#stages").hidden = true;
 }
 
 // ---------- 원격으로 돕기 ----------
@@ -662,7 +720,7 @@ $("#stages").addEventListener("click", (e) => {
     document.querySelectorAll("#stages .armed").forEach((x) => x.classList.remove("armed"));
     armed = b;
     b.classList.add("armed");
-    $("#cmdMsg").textContent = `'${b.textContent}'(으)로 건너뛰려면 한 번 더 눌러요`;
+    $("#cmdMsg").textContent = `'${b.dataset.label}'(으)로 건너뛰려면 한 번 더 눌러요`;
     setTimeout(() => {
       if (armed === b) {
         armed = null;
@@ -673,7 +731,7 @@ $("#stages").addEventListener("click", (e) => {
   }
   armed = null;
   b.classList.remove("armed");
-  send({ type: "skipTo", stage: b.dataset.stage }, `'${b.textContent}' 단계로 건너뛰었어요`);
+  send({ type: "skipTo", stage: b.dataset.stage }, `'${b.dataset.label}' 단계로 건너뛰었어요`);
 });
 function savedPhrases() {
   try {
@@ -691,7 +749,8 @@ function setPhrases(list) {
   paintPhrases();
 }
 function paintPhrases() {
-  $("#phrases").innerHTML = DEFAULT_PHRASES.map(([label, text]) => `<button type="button" class="phrase" data-say="${escapeHtml(text)}">${escapeHtml(label)}</button>`).join("") + savedPhrases().map((t, i) => `<span class="saved"><button type="button" class="phrase" data-say="${escapeHtml(t)}">${escapeHtml(t)}</button><button type="button" class="x" data-del="${i}" aria-label="'${escapeHtml(t)}' 문구 지우기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>`).join("");
+  const p = ["thumb", "slow", "again", "check"];
+  $("#phrases").innerHTML = DEFAULT_PHRASES.map(([label, text], i) => `<button type="button" class="phrase" data-say="${escapeHtml(text)}">${PICS[p[i]] || PICS.talk}${escapeHtml(label)}</button>`).join("") + savedPhrases().map((t, i) => `<span class="saved"><button type="button" class="phrase" data-say="${escapeHtml(t)}">${PICS.talk}${escapeHtml(t)}</button><button type="button" class="x" data-del="${i}" aria-label="'${escapeHtml(t)}' 문구 지우기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>`).join("");
 }
 $("#phrases").addEventListener("click", (e) => {
   const del = e.target.closest("[data-del]");
@@ -799,7 +858,7 @@ function stepsText(r) {
   if (r.done) return `${tot}단계 다 함`;
   return tot ? `${tot}단계 중 ${k}단계까지` : `${k}단계까지`;
 }
-var resultText = (r) => r.done ? '<span class="res-done">끝까지</span>' : r.live ? '<span class="res-stop">중간에 멈춤 (창이 닫힘)</span>' : '<span class="res-stop">중간에 그만함</span>';
+var resultText = (r) => r.live && S?.run === r.t && !S.finished ? '<span class="res-done">연습 중</span>' : r.done ? '<span class="res-done">끝까지</span>' : r.live ? '<span class="res-stop">중간에 멈춤</span>' : '<span class="res-stop">중간에 그만함</span>';
 async function paintRecords(force = false) {
   const id = tab;
   paintRecords.at = S?.recAt;
@@ -821,7 +880,7 @@ async function paintRecords(force = false) {
   recState.id = id;
   const list = [...data.list].sort((a, b) => a.t - b.t);
   const days = new Set(list.map((r) => dayText(r.t))).size;
-  $("#recSince").textContent = list.length ? `처음 연습 ${dayText(list[0].t)} · 모든 연습 ${list.length}번 · ${days}일` : "아직 연습 기록이 없어요";
+  $("#recSince").textContent = list.length ? `${dayText(list[0].t)}부터 ${list.length}번` : "아직 연습 기록이 없어요";
   paintMemos(data.memo, id);
   // 연습 종류
   const counts = { all: list.length };
@@ -851,64 +910,56 @@ function deltaCell(now, then, lowerBetter, fmtV) {
 }
 function paintCompare(g) {
   const t = $("#cmpTable");
-  if (!g.length) {
-    t.innerHTML = '<tbody><tr><td><p class="cmp-empty">끝까지 한 연습이 쌓이면 지난번 · 처음과 견줘 보여 줘요.</p></td></tr></tbody>';
-    return;
-  }
-  const now = g.at(-1), last = g.at(-2), first = g[0];
-  const rows = [
-    ["걸린 시간", (r) => r.sec, true, fmt],
-    ["스스로 한 단계", soloOf, false, (v) => v + "%"],
-    ["도와줘요", (r) => r.h || 0, true, (v) => v + "번"],
-    ["선생님 호출", (r) => r.c || 0, true, (v) => v + "번"]
-  ];
-  t.innerHTML = `<thead><tr><th>항목</th><th>이번 · ${g.length}회</th><th>지난번보다</th><th>처음보다</th></tr></thead><tbody>` + rows.map(([name, f, low, fv]) => {
-    const v = f(now);
-    return `<tr><th>${name}</th><td>${v == null ? "-" : fv(v)}</td>${last ? deltaCell(v, f(last), low, fv) : "<td>-</td>"}${g.length > 1 ? deltaCell(v, f(first), low, fv) : "<td>-</td>"}</tr>`;
-  }).join("") + "</tbody>";
-}
-function paintTrend(g) {
-  const box = $("#trendBox"), fold = $("#trendFold");
-  fold.setAttribute("aria-expanded", String(recState.trendOpen));
-  $("#trendTitle").textContent = "회차별 변화" + (g.length ? " · " + groupLabel(g[0]) : "");
-  const pts = g.slice(-12);
-  const closedText = pts.length > 1 ? `접혀 있어요 · 걸린 시간 ${fmt(pts[0].sec)} → ${fmt(pts.at(-1).sec)}, 도와줘요 ${pts[0].h || 0}번 → ${pts.at(-1).h || 0}번` : "접혀 있어요";
-  $("#trendClosed").hidden = recState.trendOpen;
-  $("#trendClosed").textContent = closedText;
-  $("#trendLegend").hidden = !recState.trendOpen;
-  box.hidden = !recState.trendOpen;
-  if (!recState.trendOpen) return;
-  if (pts.length < 2) {
-    box.innerHTML = '<p class="none">같은 연습을 두 번 이상 끝까지 하면 그래프가 그려져요.</p>';
-    return;
-  }
-  const W = 900, H = 200, L = 60, R = 860, T = 20, B = 160;
-  const secs = pts.map((r) => r.sec), hs = pts.map((r) => r.h || 0);
-  let lo = Math.min(...secs), hi = Math.max(...secs);
-  if (hi - lo < 30) {
-    const m = (hi + lo) / 2;
-    lo = Math.max(0, m - 15);
-    hi = m + 15;
-  }
-  const hMax = Math.max(2, ...hs);
-  const x = (i) => L + (pts.length === 1 ? (R - L) / 2 : (R - L - 80) * i / (pts.length - 1) + 40);
-  const y = (v) => B - (v - lo) / (hi - lo) * (B - T);
-  const bw = Math.min(36, (R - L) / pts.length * 0.45);
-  const bars = pts.map((r, i) => {
-    const h = (r.h || 0) / hMax * (B - T);
-    return `<rect x="${(x(i) - bw / 2).toFixed(1)}" y="${(B - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="#E8735A"><title>${i + 1}회 · 도와줘요 ${r.h || 0}번</title></rect>`;
+  t.hidden = !g.length;
+  $("#cmpSel").hidden = !g.length;
+  if (!g.length) return;
+  const now = g.at(-1), last = g.at(-2);
+  t.innerHTML = [
+    ["clock", "걸린 시간", (r) => r.sec, true, fmt],
+    ["star", "스스로", soloOf, false, (v) => v + "%"],
+    ["hand", "도와줘요", (r) => r.h || 0, true, (v) => v + "번"],
+    ["bell", "선생님 호출", (r) => r.c || 0, true, (v) => v + "번"]
+  ].map(([p, name, f, low, fv]) => {
+    const v = f(now), w = last ? f(last) : null, d = v == null || w == null ? null : v - w;
+    const cls = !d ? "" : (low ? d < 0 : d > 0) ? "better" : "worse";
+    return `<div class="tile">${PICS[p]}<span>${name}</span><b>${v == null ? "-" : fv(v)}</b><em class="${cls}">${d == null ? "첫 기록" : d ? `지난번보다 ${d > 0 ? "+" : "−"}${fv(Math.abs(d))}` : "지난번과 같음"}</em></div>`;
   }).join("");
-  const line = pts.map((r, i) => `${x(i).toFixed(1)},${y(r.sec).toFixed(1)}`).join(" ");
-  const dots = pts.map((r, i) => i === pts.length - 1 ? `<circle cx="${x(i).toFixed(1)}" cy="${y(r.sec).toFixed(1)}" r="6.5" fill="#FFD23F" stroke="#2B2620" stroke-width="2.5"><title>${i + 1}회 · ${fmt(r.sec)}</title></circle>` : `<circle cx="${x(i).toFixed(1)}" cy="${y(r.sec).toFixed(1)}" r="5" fill="#2B2620"><title>${i + 1}회 · ${fmt(r.sec)}</title></circle>`).join("");
-  const n0 = g.length - pts.length;
-  const labels = pts.map((r, i) => `<text x="${x(i).toFixed(1)}" y="188" font-size="13" fill="${i === pts.length - 1 ? "#2B2620" : "#6B6255"}" ${i === pts.length - 1 ? 'font-weight="700"' : ""} text-anchor="middle">${n0 + i + 1}회</text>`).join("");
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="걸린 시간은 ${fmt(secs[0])}에서 ${fmt(secs.at(-1))}로, 도와줘요는 ${hs[0]}번에서 ${hs.at(-1)}번으로 바뀌었어요">
-    <line x1="${L}" y1="${T}" x2="${R}" y2="${T}" stroke="#F1EBDF"/><line x1="${L}" y1="${(T + B) / 2}" x2="${R}" y2="${(T + B) / 2}" stroke="#F1EBDF"/><line x1="${L}" y1="${B}" x2="${R}" y2="${B}" stroke="#E7DFD0" stroke-width="1.5"/>
-    ${bars}<polyline points="${line}" fill="none" stroke="#2B2620" stroke-width="3" stroke-linejoin="round"/>${dots}
-    <text x="8" y="${T + 5}" font-size="13" fill="#6B6255">${fmt(hi)}</text><text x="8" y="${(T + B) / 2 + 5}" font-size="13" fill="#6B6255">${fmt((hi + lo) / 2)}</text><text x="8" y="${B + 5}" font-size="13" fill="#6B6255">${fmt(lo)}</text>
-    <text x="870" y="${T + 5}" font-size="13" fill="#B23A0B">${hMax}번</text><text x="870" y="${(T + B) / 2 + 5}" font-size="13" fill="#B23A0B">${Math.round(hMax / 2)}번</text><text x="870" y="${B + 5}" font-size="13" fill="#B23A0B">0번</text>
-    ${labels}</svg>`;
 }
+// 걸린 시간과 도와줘요는 단위가 달라서 그래프를 둘로 나눈다(세로축 하나씩)
+function paintTrend(g) {
+  const box = $("#trendBox"), pts = g.slice(-12), n0 = g.length - pts.length;
+  paintTrend.g = g;
+  if (pts.length < 2) {
+    box.innerHTML = `<p class="none">${g.length ? "같은 연습을 한 번 더 끝까지 하면 그래프가 나와요." : "끝까지 한 연습이 아직 없어요."}</p>`;
+    return;
+  }
+  if (!box.clientWidth) return;
+  box.innerHTML = '<div class="tc"></div><div class="tc"></div>';
+  const W = box.firstChild.clientWidth, H = Math.max(70, box.firstChild.clientHeight - 24), L = 42, R = W - 14, T = 24, B = H - 22;
+  const gap = (R - L) / pts.length, x = (i) => L + gap * (i + 0.5), end = pts.length - 1;
+  const draw = (title, val, fv, lo, hi, marks) => {
+    const y = (v) => B - (v - lo) / (hi - lo) * (B - T);
+    const grid = [lo, hi].map((v) => `<line x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}" stroke="${v === lo ? "#C7C7CC" : "#EBEBF0"}"/><text x="0" y="${y(v) + 4}">${fv(v)}</text>`).join("");
+    const hits = pts.map((r, i) => {
+      const always = i === 0 || i === end;
+      return `<g><rect x="${x(i) - gap / 2}" y="0" width="${gap}" height="${H}" fill="transparent"/>${marks(r, i, y)}<text class="v${always ? "" : " tip"}" x="${x(i)}" y="${y(val(r)) - 10}" text-anchor="middle">${fv(val(r))}</text><text class="${i === end ? "v" : ""}" x="${x(i)}" y="${H - 4}" text-anchor="middle">${n0 + i + 1}회</text><title>${n0 + i + 1}회 · ${dayText(r.t)} · ${title} ${fv(val(r))}</title></g>`;
+    }).join("");
+    const line = marks.line ? `<polyline class="ln" points="${pts.map((r, i) => `${x(i)},${y(val(r))}`).join(" ")}"/>` : "";
+    return `<h3>${title}</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}: ${fv(val(pts[0]))}에서 ${fv(val(pts[end]))}로 바뀌었어요">${grid}${line}${hits}</svg>`;
+  };
+  const secs = pts.map((r) => r.sec), hMax = Math.max(2, ...pts.map((r) => r.h || 0));
+  const step = Math.max(...secs) > 300 ? 60 : 30, lo = Math.floor(Math.min(...secs) / step) * step, hi = Math.max(lo + step, Math.ceil(Math.max(...secs) / step) * step);
+  const dot = (r, i, y) => `<circle class="pt${i === end ? " last" : ""}" cx="${x(i)}" cy="${y(r.sec)}" r="${i === end ? 6.5 : 5}"/>`;
+  dot.line = true;
+  const bw = Math.min(30, gap * 0.5);
+  const bar = (r, i, y) => {
+    const v = r.h || 0, t = y(v), k = Math.min(4, B - t);
+    return v ? `<path class="bar" d="M${x(i) - bw / 2} ${B}V${t + k}q0 ${-k} ${k} ${-k}h${bw - 2 * k}q${k} 0 ${k} ${k}V${B}z"/>` : "";
+  };
+  box.children[0].innerHTML = draw("걸린 시간", (r) => r.sec, fmt, lo, hi, dot);
+  box.children[1].innerHTML = draw("도와줘요", (r) => r.h || 0, (v) => v + "번", 0, hMax, bar);
+}
+addEventListener("resize", () => panel === "trend" && paintTrend.g && paintTrend(paintTrend.g));
 function paintRuns(shown, groups) {
   const order = /* @__PURE__ */ new Map();
   for (const [, rs] of groups) rs.forEach((r, i) => order.set(r.t, i + 1));
@@ -945,14 +996,6 @@ $("#kindFilter").addEventListener("click", (e) => {
 });
 $("#cmpSel").addEventListener("change", (e) => {
   recState.group = e.target.value;
-  paintRecords();
-});
-$("#trendFold").addEventListener("click", () => {
-  recState.trendOpen = !recState.trendOpen;
-  try {
-    localStorage.setItem("itda-teacher.trend", recState.trendOpen ? "1" : "0");
-  } catch {
-  }
   paintRecords();
 });
 // ---------- v8(12-16 3차): 기록 고치기 — 여러 회차 고르기 · 지우기 · 다른 학습자로 옮기기 · 회차 메모 ----------
@@ -1208,9 +1251,9 @@ function startCloud() {
     if (st !== "on") setConn(st === "bad" ? "bad" : "away", st === "bad" ? "서버 연결 안 됨" : "서버에 연결하는 중");
   };
   document.querySelectorAll(".cloud-only").forEach((el) => el.hidden = false);
-  $("#foot").textContent = `인터넷으로 연결돼요${CLOUDC.email ? ` (로그인 계정 ${CLOUDC.email})` : ""}. 화면과 카메라 그림은 저장하지 않아요. 명단 · 기록 · 메모는 서버에 저장돼요.`;
+  $("#foot").textContent = `${CLOUDC.email ? `로그인: ${CLOUDC.email} · ` : ""}화면과 카메라 그림은 저장하지 않아요.`;
   showMain();
-  setConn("away", "학습자 화면을 기다리는 중");
+  setConn("away", "기다리는 중");
   loadCloudPeople();
   bus.on((m) => {
     if (m.type === "state" && m.state) {
@@ -1229,7 +1272,7 @@ function startCloud() {
     for (const [d, v] of devices) if (Date.now() - v.at > 2e4) devices.delete(d);
     if (curDev && !devices.has(curDev)) curDev = null;
     const quiet = Date.now() - lastStateAt;
-    if (bus.status === "on" && quiet > 8e3) setConn("away", lastStateAt ? "학습자 화면 응답 없음" : "학습자 화면을 기다리는 중");
+    if (bus.status === "on" && quiet > 8e3) setConn("away", lastStateAt ? "응답 없음" : "기다리는 중");
     for (const kind of Object.keys(frameAt)) if (Date.now() - frameAt[kind] > 1e4) hideFrame(kind);
   };
   ping();

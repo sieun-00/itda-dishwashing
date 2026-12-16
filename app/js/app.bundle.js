@@ -951,8 +951,10 @@ async function textCatalog() {
 
 // js/appearance.js
 var BUTTON_LOOKS = [
+  // 기본은 맨 앞의 가로 카드
+  { id: "e", name: "가로 카드" },
+  { id: "b", name: "그림 카드" },
   { id: "a", name: "기본 버튼" },
-  { id: "b", name: "사진 카드" },
   { id: "c", name: "나란한 타일" },
   { id: "d", name: "애플 목록" }
 ];
@@ -964,10 +966,11 @@ var FONTS = [
   { id: "gowun", name: "고운돋움", family: "Gowun Dodum" },
   { id: "jua", name: "주아", family: "Jua" }
 ];
+// 기본은 맨 앞의 노랑
 var THEMES = [
+  { id: "yellow", name: "노랑", word: "노란", accent: "#FEE500", ink: "#191919", text: "#7A6100", hint: "#FFF9D1", line: "#E0B400", rgb: "255,214,0" },
   { id: "blue", name: "파랑", word: "파란", accent: "#0071E3", ink: "#FFFFFF", text: "#0071E3", hint: "#EAF3FE", line: "#0071E3", rgb: "0,113,227" },
   { id: "green", name: "초록", word: "초록색", accent: "#00873D", ink: "#FFFFFF", text: "#00873D", hint: "#E6F5EC", line: "#00873D", rgb: "0,160,75" },
-  { id: "yellow", name: "노랑", word: "노란", accent: "#FEE500", ink: "#191919", text: "#7A6100", hint: "#FFF9D1", line: "#E0B400", rgb: "255,214,0" },
   { id: "pink", name: "분홍", word: "분홍색", accent: "#D6336C", ink: "#FFFFFF", text: "#D6336C", hint: "#FDEBF2", line: "#D6336C", rgb: "230,60,120" },
   { id: "purple", name: "보라", word: "보라색", accent: "#6741D9", ink: "#FFFFFF", text: "#6741D9", hint: "#F0ECFC", line: "#6741D9", rgb: "103,65,217" }
 ];
@@ -1033,6 +1036,7 @@ var tintText = (text) => localize(text).replaceAll("{색}", theme.word);
 // 키트 연습 말풍선 글씨의 화면 크기(px). style-v6.css의 .k-practice .bubble p(clamp 23px, 2.4vw, 46px) × 글씨 크기와 같다
 var guidePx = () => Math.min(46, Math.max(23, innerWidth * 0.024)) * textSize.scale;
 var pctPx = () => guidePx() * pctSize.k;
+var themeColors = () => ({ accent: theme.accent, ink: theme.ink, text: theme.text, hint: theme.hint, line: theme.line });
 function applyAppearance() {
   const root = document.documentElement;
   root.style.setProperty("--font", `"${font.family}", ${FALLBACK}`);
@@ -1040,11 +1044,16 @@ function applyAppearance() {
   root.style.setProperty("--accent-ink", theme.ink);
   root.style.setProperty("--accent-text", theme.text);
   root.style.setProperty("--hint", theme.hint);
+  // 로그인 · 첫 화면 · 선생님 화면도 같은 색을 쓴다
+  try {
+    Storage.prototype.setItem.call(localStorage, "itda.theme", JSON.stringify(themeColors()));
+  } catch {
+  }
   root.style.setProperty("--text-scale", textSize.scale);
   root.dataset.icons = icons.id;
   setIconStyle(icons.id);
   fillIcons(document, true);
-  document.querySelectorAll("#modeOptions, #kitLevels, #levelPick").forEach((el) => el.setAttribute("data-look", button.id));
+  document.querySelectorAll("#modeOptions, #kitLevels, #levelPick").forEach((el) => el.setAttribute("data-look", button.id === "e" && el.id !== "modeOptions" ? "b" : button.id));
 }
 function setButtonLook(id) {
   button = BUTTON_LOOKS.find((x) => x.id === id) || button;
@@ -2471,9 +2480,12 @@ function speechBusy() {
 // still: 기다리는 동안 화면이 바뀌었으면 하지 않는다. max: 말이 안 끝나도 이만큼 지나면 한다
 function whenQuiet(fn, max = 6e3, still = () => true) {
   const t0 = performance.now();
+  let heardAt = 0;
   const tick = () => {
     if (!still()) return;
-    if (speechBusy() && performance.now() - t0 < max) return void setTimeout(tick, 120);
+    const now = performance.now(), busy = speechBusy();
+    if (busy) heardAt = now;
+    if ((busy || heardAt && now - heardAt < 450) && now - t0 < max) return void setTimeout(tick, 120);
     fn();
   };
   tick();
@@ -4314,6 +4326,17 @@ var TIMINGS = [
     note: "물줄기 자리를 가운데로, 가로 · 세로 이만큼 안에 수세미 가운데가 있어야 물줄기 아래로 봐요(100이면 화면 어디든)"
   },
   {
+    id: "spongeNear",
+    group: "키트: 수도꼭지 카메라 · 도움",
+    label: "수세미로 볼 가장 작은 크기",
+    unit: "%",
+    def: 16,
+    min: 10,
+    max: 60,
+    step: 2,
+    note: "카메라 화면 짧은 변에 견준 수세미 크기. 작을수록 멀리 있는 수세미도 봐요. 엉뚱한 것을 수세미로 보면 키워요"
+  },
+  {
     id: "helpAskSec",
     group: "키트: 도움",
     label: "진행이 없으면 도와줘요 버튼 알려 주기",
@@ -5916,12 +5939,14 @@ var TeacherLink = class {
 // - 그림이 실제로 들어오는지 0.5초마다 본다(재생 시각 · 아주 작게 줄인 그림의 변화). 3초 넘게 그대로면 멈춘 것으로 본다
 // - 멈추면 같은 카메라로 저절로 다시 연결한다(3번까지). 그래도 안 되면 '카메라가 멈췄어요'로 알리고 다시 켜게 한다
 // - 화면에서 숨겨지거나 옮겨져 재생이 멈춘 영상은 다시 재생한다
-// - 고른 카메라를 기억한다. 키트는 OV9281(USB) 카메라를 먼저, 아이폰(연속성) · 가상 카메라는 맨 나중에 고른다
-var CAM_KEY = "cam.device";
+// - '다른 카메라'로 직접 고른 카메라를 기억한다. 키트는 USB 카메라를 먼저, 화면 · 실전 연습은 노트북 · 태블릿 카메라를 먼저 고른다
+var CAM_KEY = "cam.pick";
 var CAM_STALL_MS = 3e3;
 var CAM_FAR = /iphone|ipad|continuity|desk view|연속성|데스크 뷰|obs virtual|virtual|가상|snap camera|broadcast|droidcam|epoccam|camo\b/i;
-var CAM_BUILTIN = /facetime|built-?in|내장|integrated|internal/i;
+var CAM_BUILTIN = /facetime|built-?in|내장|integrated|internal|easycamera|truevision|wide vision|user facing|usb2\.0 (hd |fhd |vga |uhd )?uvc webcam/i;
+var CAM_USB = /usb|uvc|logi|brio|lifecam|arducam|c270|c310|c505|c9[0-9]{2}/i;
 var CAM_KIT = /9281/;
+var CAM_FRONT = /facing front|front camera|전면/i, CAM_BACK = /facing back|back camera|rear camera|후면/i;
 var camLabelShort = (label) => String(label || "").replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)\s*$/i, "").trim();
 function camSaved(kind) {
   try {
@@ -5940,18 +5965,19 @@ function camRemember(kind, label) {
   } catch {
   }
 }
+// 작을수록 먼저. 직접 고른 카메라가 지금 있으면 늘 그것
 function camScore(d, kind, saved) {
   const L = d.label || "";
-  let s = 50;
-  if (saved && L === saved) s -= 30;
-  if (kind === "kit" && CAM_KIT.test(L)) s -= 40;
-  // v8(12-16): 화면으로 연습(손 · 학습자 얼굴)은 노트북 내장 카메라를 먼저, 키트(수도꼭지) 카메라는 나중에
-  if (kind === "hand" && CAM_BUILTIN.test(L)) s -= 10;
-  if (kind === "hand" && CAM_KIT.test(L)) s += 20;
-  if (CAM_FAR.test(L)) s += 40;
-  else if (CAM_BUILTIN.test(L)) s += kind === "kit" ? 25 : 5;
-  return s;
+  if (saved && L === saved) return -1;
+  if (CAM_FAR.test(L)) return 60;
+  const own = CAM_BUILTIN.test(L) || CAM_FRONT.test(L), back = CAM_BACK.test(L), usb = !own && CAM_USB.test(L);
+  if (kind === "kit") return CAM_KIT.test(L) ? 0 : usb ? 10 : back ? 30 : own ? 40 : 20;
+  return own ? 0 : CAM_KIT.test(L) ? 30 : back ? 35 : usb ? 20 : 10;
 }
+// 이름만으로 모르면: 브라우저는 보통 노트북 카메라를 먼저 알려 준다 → 키트는 뒤의 것, 나머지는 앞의 것
+var camSort = (list, kind, saved) => list.map((d, i) => ({ d, s: camScore(d, kind, saved), i: kind === "kit" ? -i : i })).sort((x, y) => x.s - y.s || x.i - y.i).map((x) => x.d);
+// 나를 보는 카메라(노트북 · 태블릿 앞)면 거울처럼 보여 준다
+var camFacesMe = (label) => !(CAM_KIT.test(label) || CAM_BACK.test(label) || CAM_FAR.test(label) || !CAM_BUILTIN.test(label) && CAM_USB.test(label));
 async function camList() {
   try {
     return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
@@ -5975,7 +6001,7 @@ async function camPicked(kind) {
 async function camBest(kind) {
   const list = await camList(), saved = camSaved(kind);
   if (!list.some((d) => d.label)) return { list, best: null };
-  return { list, best: [...list].sort((a, b) => camScore(a, kind, saved) - camScore(b, kind, saved))[0] || null };
+  return { list, best: camSort(list, kind, saved)[0] || null };
 }
 // kind: "kit"(수도꼭지 카메라) · "real"(실전 연습 카메라). id를 주면 그 카메라를 연다
 async function camOpen(kind, id = null) {
@@ -6131,63 +6157,58 @@ var REAL_STAGES_V8 = [
   { id: "finish", label: "정리" }
 ];
 var REAL_DISH_NAMES = ["밥그릇", "국그릇", "접시"];
-// n: 그릇 수, lefty: 왼손잡이, scrubSec: 한쪽 닦는 시간(초)
-function buildRealSteps(n, lefty, scrubSec = 6) {
-  const D = lefty ? "오른손" : "왼손", S = lefty ? "왼손" : "오른손";
+// n: 그릇 수, scrubSec: 한쪽 닦는 시간(초). 말은 키트 연습과 같은 짧은 문장. 어느 손인지는 말하지 않는다
+function buildRealSteps(n, scrubSec = 6) {
   const s = [];
-  const dishOf = (i) => ({ dishNo: i, dishName: n > 1 ? REAL_DISH_NAMES[i] || `${i + 1}번째 그릇` : "그릇" });
-  const thumb = "다 했으면 카메라에 엄지 척을 보여 줘요.";
-  s.push({ id: "gloves", stage: "pre", pic: "gloves", title: "고무장갑을 껴요.", say: "오늘은 진짜 싱크대에서 설거지를 해요. 먼저 고무장갑을 껴요. 다 끼면 카메라에 두 손을 보여 줘요.", help: ["고무장갑 두 짝을 꺼내요.", "손가락을 하나씩 끝까지 넣어요.", "두 손을 카메라에 보여 줘요."], detect: { kind: "hands2", secs: 1.5, label: "두 손을 보여 줘요" } });
-  s.push({ id: "waterOn", stage: "pre", pic: "temp", title: "물을 틀고 온도를 확인해요.", say: `${S}으로 수도 손잡이를 올려서 물을 틀어요. 손등을 대 보고 너무 뜨겁지 않은지 확인해요. ${thumb}`, help: [`${S}으로 수도 손잡이를 잡아요.`, "위로 천천히 올려요.", "손등을 물에 대 보고, 뜨거우면 찬물 쪽으로 돌려요."], detect: { kind: "confirm" } });
+  const dishOf = (i) => ({ perDish: true, dishNo: i, dishName: n > 1 ? REAL_DISH_NAMES[i] || `${i + 1}번째 그릇` : "그릇" });
+  const add = (id, stage, pic, title, help, detect = null, d = {}) => s.push({ id, stage, pic, title, help, detect, ...d });
+  add("gloves", "pre", "gloves", "고무장갑을 껴요.", ["한 짝씩 껴요.", "손목까지 당겨요."]);
+  add("waterOn", "pre", "temp", "물을 틀어요.", ["손잡이를 올려요.", "손등을 대 봐요."]);
   for (let i = 0; i < n; i++) {
-    const d = dishOf(i);
-    s.push({ id: "grabPre", stage: "pre", perDish: true, ...d, pic: "rinse", title: `${D}으로 ${josa2(d.dishName, "을", "를")} 잡아요.`, say: `음식물이 묻은 ${josa2(d.dishName, "을", "를")} ${D}으로 잡아요. ${thumb}`, help: [`${D}으로 그릇 가장자리를 잡아요.`, "그릇이 미끄러지지 않게 꼭 잡아요.", "잡았으면 엄지 척을 보여 줘요."], detect: { kind: "confirm" } });
-    s.push({ id: "prewash", stage: "pre", perDish: true, ...d, pic: "rinse", title: "음식물을 물로 씻어 내요.", say: "그릇을 물줄기 아래에 대고 천천히 움직여서 음식물을 씻어 내요.", help: ["그릇을 물줄기 아래로 가져가요.", "천천히 돌려 가며 물에 대요.", "큰 음식물이 다 떨어질 때까지 해요."], detect: { kind: "move", hand: "D", secs: 3, label: "씻어 내는 중" } });
-    s.push({ id: "putDown", stage: "pre", perDish: true, ...d, pic: "rinse", title: "그릇을 개수대에 내려놓아요.", say: `그릇을 개수대에 살짝 내려놓아요. ${thumb}`, help: ["그릇을 개수대 바닥으로 가져가요.", "살짝 내려놓아요.", "엄지 척을 보여 줘요."], detect: { kind: "confirm" } });
+    const d = dishOf(i), it = josa2(d.dishName, "을", "를");
+    add("grabPre", "pre", "rinse", `${it} 들어요.`, ["그릇을 잡아요.", "위로 들어요."], null, d);
+    add("prewash", "pre", "rinse", "음식물을 헹궈요.", ["물 아래에 대요.", "천천히 움직여요."], { kind: "move", secs: 5 }, d);
+    add("putDown", "pre", "rinse", `${it} 내려놓아요.`, ["바닥에 놓아요.", "손을 떼요."], null, d);
   }
-  s.push({ id: "sponge", stage: "sponge", pic: "sponge", title: `${S}으로 수세미를 집어요.`, say: `${S}으로 수세미를 집어요. ${thumb}`, help: [`${S}을 수세미 쪽으로 가져가요.`, "수세미를 손바닥에 쥐어요.", "엄지 척을 보여 줘요."], detect: { kind: "confirm" } });
-  s.push({ id: "wetSponge", stage: "sponge", pic: "foam", title: "수세미에 물을 묻혀요.", say: `${S}의 수세미를 물줄기 아래에 대고 움직여서 물을 묻혀요.`, help: ["수세미를 물줄기 아래로 가져가요.", "수세미가 젖을 때까지 대요.", "손을 천천히 움직여요."], detect: { kind: "move", hand: "S", secs: 2, label: "물 묻히는 중" } });
-  s.push({ id: "waterOff", stage: "sponge", pic: "waterOff", title: "물을 잠가요.", say: `${D}으로 수도 손잡이를 내려서 물을 잠가요. ${thumb}`, help: [`${D}으로 수도 손잡이를 잡아요.`, "아래로 꾹 내려요.", "물이 멈췄는지 봐요."], detect: { kind: "confirm" } });
-  s.push({ id: "soap", stage: "sponge", pic: "soap", title: "수세미에 세제를 묻혀요.", say: `${S}의 수세미를 펌프 아래에 대고, ${D}으로 세제 펌프를 한 번 꾹 눌러요. ${thumb}`, help: ["수세미를 펌프 아래에 대요.", `${D}으로 펌프를 한 번만 꾹 눌러요.`, "세제가 묻었는지 봐요."], detect: { kind: "confirm" } });
-  s.push({ id: "squeeze", stage: "sponge", pic: "foam", title: "수세미를 쥐었다 폈다 해서 거품을 내요.", say: `${S}으로 수세미를 꽉 쥐었다 폈다, 세 번 해서 거품을 내요.`, help: ["수세미를 손바닥에 올려요.", "꽉 쥐었다가 펴요.", "세 번 해요."], detect: { kind: "squeeze", hand: "S", count: 3, label: "쥐었다 펴기" } });
+  add("sponge", "sponge", "sponge", "수세미를 집어요.", ["바구니에서 찾아요.", "손에 쥐어요."]);
+  add("wetSponge", "sponge", "foam", "수세미를 적셔요.", ["수세미를 들어요.", "물 아래에 대요."], { kind: "move", secs: 2 });
+  add("waterOff", "sponge", "waterOff", "물을 잠가요.", ["손잡이를 잡아요.", "아래로 내려요."]);
+  add("soap", "sponge", "soap", "세제를 묻혀요.", ["펌프 아래에 대요.", "한 번 꾹 눌러요."]);
+  add("squeeze", "sponge", "foam", "수세미를 꾹꾹 쥐어요.", ["수세미를 쥐어요.", "쥐었다 펴요."], { kind: "squeeze", count: 3 });
   for (let i = 0; i < n; i++) {
-    const d = dishOf(i);
-    s.push({ id: "grabWash", stage: "scrub", perDish: true, ...d, pic: "scrubIn", title: `${D}으로 ${josa2(d.dishName, "을", "를")} 들어요.`, say: `${D}으로 ${josa2(d.dishName, "을", "를")} 들어요. ${thumb}`, help: [`${D}으로 그릇 가장자리를 잡아요.`, "그릇 안쪽이 보이게 들어요.", "엄지 척을 보여 줘요."], detect: { kind: "confirm" } });
-    s.push({ id: "scrub-in", stage: "scrub", perDish: true, ...d, pic: "scrubIn", title: "그릇 안쪽을 닦아요.", say: `${S}의 수세미로 그릇 안쪽을 빙글빙글 닦아요.`, help: ["수세미를 그릇 안쪽에 대요.", "빙글빙글 문질러요.", "가장자리와 바닥까지 닦아요."], detect: { kind: "move", hand: "S", secs: scrubSec, label: "안쪽 닦는 중" } });
-    s.push({ id: "flip", stage: "scrub", perDish: true, ...d, pic: "scrubOut", title: "그릇을 뒤집어요.", say: `${D} 손목을 돌려서 그릇을 뒤집어요.`, help: ["그릇을 꼭 잡아요.", "손목을 문고리 돌리듯 돌려요.", "그릇 바닥이 위로 오게 해요."], detect: { kind: "flip", hand: "D", label: "손목을 돌려요" } });
-    s.push({ id: "scrub-out", stage: "scrub", perDish: true, ...d, pic: "scrubOut", title: "바깥쪽과 바닥을 닦아요.", say: `${S}의 수세미로 그릇 바깥쪽과 바닥을 닦아요.`, help: ["수세미를 그릇 바깥쪽에 대요.", "빙글빙글 문질러요.", "바닥의 동그란 굽도 닦아요."], detect: { kind: "move", hand: "S", secs: scrubSec, label: "바깥쪽 닦는 중" } });
-    s.push({ id: "putDown", stage: "scrub", perDish: true, ...d, pic: "scrubOut", title: "그릇을 개수대에 내려놓아요.", say: `다 닦았어요! 그릇을 개수대에 내려놓아요. ${thumb}`, help: ["그릇을 개수대로 가져가요.", "살짝 내려놓아요.", "엄지 척을 보여 줘요."], detect: { kind: "confirm" } });
+    const d = dishOf(i), it = josa2(d.dishName, "을", "를");
+    add("grabWash", "scrub", "scrubIn", `${it} 들어요.`, ["그릇을 잡아요.", "위로 들어요."], null, d);
+    add("scrub-in", "scrub", "scrubIn", "안쪽을 문질러요.", ["수세미를 안쪽에 대요.", "빙글빙글 문질러요."], { kind: "move", secs: scrubSec }, d);
+    add("flip", "scrub", "scrubOut", "그릇을 뒤집어요.", ["그릇을 꼭 잡아요.", "손목을 돌려요."], { kind: "flip" }, d);
+    add("scrub-out", "scrub", "scrubOut", "바깥쪽을 문질러요.", ["수세미를 바깥쪽에 대요.", "빙글빙글 문질러요."], { kind: "move", secs: scrubSec }, d);
+    add("putDown", "scrub", "scrubOut", `${it} 내려놓아요.`, ["바닥에 놓아요.", "손을 떼요."], null, d);
   }
-  s.push({ id: "spongeBack", stage: "scrub", pic: "sponge", title: "수세미를 잠깐 내려놓아요.", say: `수세미를 잠깐 바구니에 내려놓아요. ${thumb}`, help: ["수세미를 바구니로 가져가요.", "바구니에 내려놓아요.", "엄지 척을 보여 줘요."], detect: { kind: "confirm" } });
-  s.push({ id: "waterOn", stage: "rinse", pic: "temp", title: "물을 틀어요.", say: `이제 거품을 헹궈요. ${S}으로 수도 손잡이를 올려서 물을 틀어요. ${thumb}`, help: [`${S}으로 수도 손잡이를 잡아요.`, "위로 천천히 올려요.", "물이 너무 뜨겁지 않은지 손등으로 확인해요."], detect: { kind: "confirm" } });
+  add("spongeBack", "scrub", "sponge", "수세미를 제자리에 두어요.", ["바구니에 넣어요.", "손을 떼요."]);
+  add("waterOn", "rinse", "temp", "물을 틀어요.", ["손잡이를 올려요.", "손등을 대 봐요."]);
   for (let i = 0; i < n; i++) {
-    const d = dishOf(i);
-    s.push({ id: "grabRinse", stage: "rinse", perDish: true, ...d, pic: "rinse", title: `${D}으로 ${josa2(d.dishName, "을", "를")} 들어요.`, say: `${D}으로 ${josa2(d.dishName, "을", "를")} 들어요. ${thumb}`, help: [`${D}으로 그릇 가장자리를 잡아요.`, "꼭 잡아요.", "엄지 척을 보여 줘요."], detect: { kind: "confirm" } });
-    s.push({ id: "flip", stage: "rinse", perDish: true, ...d, pic: "rinse", title: "그릇을 뒤집어요. 바깥쪽부터 헹궈요.", say: `${D} 손목을 돌려서 그릇을 뒤집어요. 바깥쪽부터 헹궈요.`, help: ["그릇을 꼭 잡아요.", "손목을 돌려 그릇을 뒤집어요.", "바깥쪽이 물줄기 쪽을 보게 해요."], detect: { kind: "flip", hand: "D", label: "손목을 돌려요" } });
-    s.push({ id: "rinse-out", stage: "rinse", perDish: true, ...d, pic: "rinse", title: "바깥쪽 거품을 헹궈요.", say: "그릇을 물줄기 아래에서 천천히 돌려서 바깥쪽 거품을 씻어 내요.", help: ["그릇을 물줄기 아래에 대요.", "천천히 돌려요.", "거품이 다 없어질 때까지 해요."], detect: { kind: "move", hand: "D", secs: 3, label: "바깥쪽 헹구는 중" } });
-    s.push({ id: "flip", stage: "rinse", perDish: true, ...d, pic: "rinse", title: "다시 뒤집어서 안쪽도 헹궈요.", say: `${D} 손목을 돌려서 다시 뒤집어요. 안쪽도 헹궈요.`, help: ["그릇을 꼭 잡아요.", "손목을 돌려 다시 뒤집어요.", "안쪽이 위를 보게 해요."], detect: { kind: "flip", hand: "D", label: "손목을 돌려요" } });
-    s.push({ id: "rinse-in", stage: "rinse", perDish: true, ...d, pic: "rinse", title: "안쪽 거품을 헹궈요.", say: "안쪽 거품도 물줄기 아래에서 천천히 씻어 내요.", help: ["그릇 안쪽에 물이 닿게 해요.", "천천히 돌려요.", "거품이 남지 않게 해요."], detect: { kind: "move", hand: "D", secs: 3, label: "안쪽 헹구는 중" } });
-    s.push({ id: "check", stage: "check", perDish: true, ...d, pic: "check", title: "거품이나 얼룩이 남았는지 살펴봐요.", say: "그릇을 눈앞에 들고 거품이나 얼룩이 남았는지 살펴봐요.", help: ["그릇을 눈앞에 들어요.", "안쪽과 바깥쪽을 돌려 가며 봐요.", "거품이 보이면 물에 다시 헹궈요."], detect: null });
-    s.push({ id: "toRack", stage: "rinse", perDish: true, ...d, pic: "rack", title: "그릇을 건조대에 엎어 놓아요.", say: `잘했어요! 그릇을 건조대에 엎어 놓아요. ${thumb}`, help: ["그릇을 들고 건조대로 가요.", "그릇을 뒤집어요.", "건조대 위에 살짝 엎어 놓아요."], detect: { kind: "confirm" } });
+    const d = dishOf(i), it = josa2(d.dishName, "을", "를");
+    add("grabRinse", "rinse", "rinse", `${it} 들어요.`, ["그릇을 잡아요.", "위로 들어요."], null, d);
+    add("flip", "rinse", "rinse", "그릇을 뒤집어요.", ["그릇을 꼭 잡아요.", "손목을 돌려요."], { kind: "flip" }, d);
+    add("rinse-out", "rinse", "rinse", "바깥쪽 거품을 헹궈요.", ["물 아래에 대요.", "천천히 돌려요."], { kind: "move", secs: 5 }, d);
+    add("flip", "rinse", "rinse", "다시 뒤집어요.", ["그릇을 꼭 잡아요.", "손목을 돌려요."], { kind: "flip" }, d);
+    add("rinse-in", "rinse", "rinse", "안쪽 거품을 헹궈요.", ["물 아래에 대요.", "천천히 돌려요."], { kind: "move", secs: 5 }, d);
+    add("check", "check", "check", "그릇을 살펴봐요.", ["그릇을 눈앞에 들어요.", "돌려 가며 봐요."], null, d);
+    add("toRack", "rinse", "rack", "건조대에 엎어 놓아요.", ["그릇을 뒤집어요.", "건조대에 놓아요."], null, d);
   }
-  s.push({ id: "sponge", stage: "finish", pic: "sponge", title: `${S}으로 수세미를 집어요.`, say: `이제 수세미를 씻어요. ${S}으로 수세미를 집어요. ${thumb}`, help: [`${S}을 수세미 쪽으로 가져가요.`, "수세미를 쥐어요.", "엄지 척을 보여 줘요."], detect: { kind: "confirm" } });
-  s.push({ id: "spongeWash", stage: "finish", pic: "foam", title: "수세미를 물에 헹궈요.", say: `수세미를 물줄기 아래에 대고, ${S}으로 쥐었다 폈다 하며 조물조물 헹궈요.`, help: ["수세미를 물줄기 아래로 가져가요.", "쥐었다 폈다 해요.", "거품이 다 빠질 때까지 해요."], detect: { kind: "squeeze", hand: "S", count: 3, label: "쥐었다 펴기" } });
-  s.push({ id: "wring", stage: "finish", pic: "sponge", title: "수세미의 물기를 꼭 짜요.", say: `${S}으로 수세미를 꽉 쥐고 있어서 물기를 짜요.`, help: ["수세미를 물줄기 밖으로 옮겨요.", "꽉 쥐어요.", "물이 안 떨어질 때까지 쥐고 있어요."], detect: { kind: "hold", hand: "S", secs: 2, label: "꽉 쥐고 있기" } });
-  s.push({ id: "waterOff", stage: "finish", pic: "waterOff", title: "물을 잠가요.", say: `${D}으로 수도 손잡이를 내려서 물을 잠가요. ${thumb}`, help: [`${D}으로 수도 손잡이를 잡아요.`, "아래로 꾹 내려요.", "물이 멈췄는지 봐요."], detect: { kind: "confirm" } });
-  s.push({ id: "spongeBack", stage: "finish", pic: "sponge", title: "수세미를 바구니에 넣어요.", say: `마지막이에요. 수세미를 바구니에 넣어요. ${thumb}`, help: ["수세미를 바구니로 가져가요.", "바구니 안에 넣어요.", "엄지 척을 보여 줘요."], detect: { kind: "confirm" } });
+  add("sponge", "finish", "sponge", "수세미를 집어요.", ["바구니에서 찾아요.", "손에 쥐어요."]);
+  add("spongeWash", "finish", "foam", "수세미를 헹궈요.", ["물 아래에 대요.", "쥐었다 펴요."], { kind: "squeeze", count: 3 });
+  add("wring", "finish", "sponge", "수세미를 꼭 짜요.", ["수세미를 쥐어요.", "꾹 눌러요."], { kind: "hold", secs: 2 });
+  add("waterOff", "finish", "waterOff", "물을 잠가요.", ["손잡이를 잡아요.", "아래로 내려요."]);
+  add("spongeBack", "finish", "sponge", "수세미를 제자리에 두어요.", ["바구니에 넣어요.", "손을 떼요."]);
   s.forEach((x, k) => x.n = k + 1);
   return s;
 }
 // 그릇 확인에서 음식물 · 거품이 남았을 때 끼워 넣는 다시 하기 단계
-function buildRealRedo(kind, d, lefty, scrubSec = 6) {
-  const D = lefty ? "오른손" : "왼손", S = lefty ? "왼손" : "오른손";
-  const base = { perDish: true, redo: true, dishNo: d.dishNo, dishName: d.dishName };
-  const out = [];
-  if (kind === "food") {
-    out.push({ ...base, id: "scrub-in", stage: "scrub", pic: "scrubIn", title: "음식물이 남은 곳을 다시 닦아요.", say: `${S}으로 수세미를 다시 들고, 음식물이 남은 곳을 빙글빙글 닦아요.`, help: ["수세미를 다시 들어요.", "음식물이 남은 곳을 문질러요.", "안쪽과 바깥쪽 모두 봐요."], detect: { kind: "move", hand: "S", secs: scrubSec, label: "다시 닦는 중" } });
-  }
-  out.push({ ...base, id: "rinse-in", stage: "rinse", pic: "rinse", title: "거품이 남지 않게 다시 헹궈요.", say: `${D}으로 그릇을 물줄기 아래에서 천천히 돌려서 다시 헹궈요.`, help: ["그릇을 물줄기 아래에 대요.", "천천히 돌려요.", "안쪽과 바깥쪽 모두 헹궈요."], detect: { kind: "move", hand: "D", secs: 3, label: "다시 헹구는 중" } });
-  out.push({ ...base, id: "check", stage: "check", pic: "check", title: "다시 살펴봐요.", say: "다시 그릇을 보여 줘요.", help: ["그릇을 눈앞에 들어요.", "돌려 가며 봐요.", "깨끗하면 다음으로 가요."], detect: null });
+function buildRealRedo(kind, d, scrubSec = 6) {
+  const base = { perDish: true, redo: true, dishNo: d.dishNo, dishName: d.dishName }, out = [];
+  if (kind === "food") out.push({ ...base, id: "scrub-in", stage: "scrub", pic: "scrubIn", title: "다시 문질러요.", help: ["수세미를 들어요.", "빙글빙글 문질러요."], detect: { kind: "move", secs: scrubSec } });
+  out.push({ ...base, id: "rinse-in", stage: "rinse", pic: "rinse", title: "다시 헹궈요.", help: ["물 아래에 대요.", "천천히 돌려요."], detect: { kind: "move", secs: 5 } });
+  out.push({ ...base, id: "check", stage: "check", pic: "check", title: "다시 살펴봐요.", help: ["그릇을 눈앞에 들어요.", "돌려 가며 봐요."], detect: null });
   return out;
 }
 
@@ -6379,8 +6400,8 @@ var RealHands = class {
     h[key] = false;
     return v;
   }
-  // 카메라 화면 위에 손 뼈대와 역할(그릇 손 · 수세미 손)을 그린다(video는 object-fit: contain — 화면 전체가 보이게)
-  draw(canvas, view, focus) {
+  // 카메라 화면 위에 손 뼈대를 그린다(video는 object-fit: contain — 화면 전체가 보이게)
+  draw(canvas, view) {
     const v = this.video;
     const W = view.clientWidth, Hh = view.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(Hh * dpr)) {
@@ -6393,41 +6414,21 @@ var RealHands = class {
     if (!v || !v.videoWidth || !this.on) return;
     const k = Math.min(W / v.videoWidth, Hh / v.videoHeight), dx = (W - v.videoWidth * k) / 2, dy = (Hh - v.videoHeight * k) / 2;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const X = (q) => dx + q.x * k, Y = (q) => dy + q.y * k;
+    const X = (q) => dx + q.x * k, Y = (q) => dy + q.y * k, accent = getComputedStyle(view).getPropertyValue("--accent").trim() || "#FEE500";
     for (const side of ["L", "R"]) {
       const h = this.hands[side];
       if (!h.present || !h.pts) continue;
-      const isD = side === this.side("D");
-      const col = isD ? "61, 123, 245" : "242, 92, 154";
-      const dim = focus && focus !== (isD ? "D" : "S");
-      ctx.globalAlpha = dim ? 0.45 : 1;
-      ctx.lineWidth = 4;
       ctx.lineCap = "round";
-      ctx.strokeStyle = `rgba(${col}, 0.95)`;
-      ctx.beginPath();
-      for (const [a, b] of RH_LINKS) {
-        ctx.moveTo(X(h.pts[a]), Y(h.pts[a]));
-        ctx.lineTo(X(h.pts[b]), Y(h.pts[b]));
-      }
-      ctx.stroke();
-      ctx.fillStyle = "#fff";
-      for (const q of h.pts) {
+      for (const [w, col] of [[8, "rgba(29, 29, 31, 0.55)"], [4.5, accent]]) {
+        ctx.lineWidth = w;
+        ctx.strokeStyle = col;
         ctx.beginPath();
-        ctx.arc(X(q), Y(q), 3, 0, Math.PI * 2);
-        ctx.fill();
+        for (const [a, b] of RH_LINKS) {
+          ctx.moveTo(X(h.pts[a]), Y(h.pts[a]));
+          ctx.lineTo(X(h.pts[b]), Y(h.pts[b]));
+        }
+        ctx.stroke();
       }
-      const name = (isD ? "그릇 손" : "수세미 손") + (h.thumb ? " 👍" : h.fist ? " ✊" : "");
-      const lx = X(h.pts[0]), ly = Y(h.pts[0]) + 26;
-      ctx.font = "800 16px Pretendard, 'Apple SD Gothic Neo', sans-serif";
-      const tw = ctx.measureText(name).width + 18;
-      ctx.fillStyle = `rgba(${col}, 0.95)`;
-      ctx.beginPath();
-      ctx.roundRect ? ctx.roundRect(lx - tw / 2, ly - 14, tw, 28, 14) : ctx.rect(lx - tw / 2, ly - 14, tw, 28);
-      ctx.fill();
-      ctx.fillStyle = "#fff";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(name, lx, ly + 1);
     }
     ctx.globalAlpha = 1;
   }
@@ -6901,13 +6902,7 @@ function paintRealGame() {
 }
 
 // js/real.js
-var REAL_STAGES = [
-  { id: "soap", label: "수세미·세제" },
-  { id: "scrub", label: "닦기" },
-  { id: "rinse", label: "헹구기" },
-  { id: "check", label: "그릇 확인" },
-  { id: "finish", label: "마무리" }
-];
+var REAL_STAGES = REAL_STAGES_V8;
 var R = "assets/real/";
 var ILLUST = "assets/illust/";
 var SVG_PICS = {
@@ -6984,111 +6979,16 @@ var PICS = {
     { emoji: "✅", l: 70, t: 10, s: 18 }
   ]
 };
-var STEPS = [
-  {
-    n: 1,
-    stage: "soap",
-    pic: "gloves",
-    title: "고무장갑을 껴요.",
-    say: "안녕하세요! 오늘은 진짜 싱크대에서 설거지를 해 봐요. 설거지를 시작해요. 먼저 고무장갑을 껴요.",
-    help: ["고무장갑 두 짝을 꺼내요.", "손가락을 하나씩 끝까지 넣어요.", "손목까지 쭉 당겨 올려요."]
-  },
-  {
-    n: 2,
-    stage: "soap",
-    pic: "soap",
-    title: "수세미에 세제를 묻혀요.",
-    say: "잘했어요! 이제 수세미에 세제를 묻혀요.",
-    help: ["수세미를 펌프 아래에 대요.", "펌프를 한 번만 꾹 눌러요.", "세제가 묻었는지 봐요."]
-  },
-  {
-    n: 3,
-    stage: "soap",
-    pic: "foam",
-    title: "수세미를 쥐었다 폈다 해서 거품을 내요.",
-    draft: true,
-    say: "수세미를 쥐었다 폈다 세 번 해서 거품을 내요.",
-    help: ["수세미를 한 손에 쥐어요.", "꾹 쥐었다가 활짝 펴요.", "거품이 생길 때까지 세 번 해요."]
-  },
-  {
-    n: 4,
-    stage: "scrub",
-    perDish: true,
-    pic: "scrubIn",
-    title: "그릇 안쪽을 닦아요.",
-    say: "훌륭해요! 그릇을 한 손에 들고, 안쪽을 빙글빙글 닦아요.",
-    help: ["그릇을 한 손에 들어요.", "수세미로 안쪽을 빙글빙글 문질러요.", "가장자리와 바닥까지 닦아요."]
-  },
-  {
-    n: 5,
-    stage: "scrub",
-    perDish: true,
-    pic: "scrubOut",
-    title: "그릇을 뒤집어 바깥쪽과 바닥을 닦아요.",
-    draft: true,
-    say: "이번에는 그릇을 뒤집어서 바깥쪽과 바닥을 닦아요.",
-    help: ["그릇을 뒤집어 들어요.", "바깥쪽을 빙글빙글 문질러요.", "바닥의 동그란 굽도 닦아요."]
-  },
-  {
-    n: 6,
-    stage: "rinse",
-    perDish: true,
-    pic: "temp",
-    title: "물을 틀고 손등으로 온도를 확인해요.",
-    draft: true,
-    say: "물을 틀어요. 손등을 대 보고 물이 차가운지 뜨거운지 확인해요. 너무 뜨거우면 손을 다칠 수 있어요.",
-    help: ["수도 손잡이를 위로 올려요.", "손등을 물에 살짝 대 봐요.", "너무 뜨거우면 찬물 쪽으로 돌려요."]
-  },
-  {
-    n: 7,
-    stage: "rinse",
-    perDish: true,
-    pic: "rinse",
-    title: "그릇의 거품을 깨끗이 헹궈요.",
-    draft: true,
-    say: "그릇을 물줄기 아래에서 천천히 돌려서 거품을 헹궈요. 바깥쪽부터 헹구고 안쪽도 헹궈요.",
-    help: ["그릇을 뒤집어서 물줄기 아래에 대요.", "천천히 돌려서 바깥쪽 거품을 헹궈요.", "다시 뒤집어서 안쪽도 헹궈요."]
-  },
-  {
-    n: 8,
-    stage: "check",
-    perDish: true,
-    pic: "check",
-    title: "거품이나 얼룩이 남았는지 살펴봐요.",
-    draft: true,
-    say: "그릇을 눈앞에 들고 거품이나 얼룩이 남았는지 살펴봐요. 남았으면 다시 헹궈요.",
-    help: ["그릇을 눈앞에 들어요.", "안쪽과 바깥쪽을 돌려 가며 봐요.", "거품이 보이면 물에 다시 헹궈요."]
-  },
-  {
-    n: 9,
-    stage: "finish",
-    perDish: true,
-    pic: "rack",
-    title: "그릇을 건조대에 엎어 놓아요.",
-    ask: true,
-    say: "훌륭해요! 이제 그릇을 건조대에 엎어 놓아요.",
-    help: ["그릇을 들고 건조대로 가요.", "그릇을 뒤집어요.", "건조대 위에 살짝 엎어 놓아요."]
-  },
-  {
-    n: 10,
-    stage: "finish",
-    pic: "waterOff",
-    title: "물을 잠가요.",
-    draft: true,
-    say: "다 헹궜어요! 수도 손잡이를 아래로 내려서 물을 잠가요.",
-    help: ["수도 손잡이를 잡아요.", "아래로 꾹 내려요.", "물이 멈췄는지 봐요."]
-  },
-  {
-    n: 11,
-    stage: "finish",
-    pic: "sponge",
-    title: "수세미를 바구니에 넣어요.",
-    say: "마지막이에요. 수세미를 꼭 짜서 바구니에 넣어요.",
-    help: ["수세미를 꼭 짜서 물을 빼요.", "바구니 쪽으로 가져가요.", "바구니 안에 넣어요."]
-  }
-];
-var TOTAL = 11;
+var STEPS = [];
+var TOTAL = 0;
 var $2 = (root, s) => root.querySelector(s);
+// 실전 연습(진짜 싱크대). 12-16 4차: 위에 선생님 말, 아래는 반씩 — 왼쪽 카메라 · 오른쪽 그림
+//   - 말은 키트 연습처럼 짧게. 어느 손인지는 말하지 않고, 손 동작도 두 손 가운데 아무 손이나 본다
+//   - 한 손 엄지 척(1초) = 다 했어요 · 두 손 엄지 척(3초) = 선생님 부르기 · 버튼은 늘 쓸 수 있다
+//   - 카메라 없이도 한다(useCam: false): 그림만 크게, 버튼으로 넘어간다
+var RP_THUMB = 1, RP_BOTH = 3, RP_STILL = 2;
+// 그림에서 실제로 그려진 자리(양옆 빈 자리를 잘라 크게 보여 준다)
+var RP_CROP = { gloves: "165 10 330 280", soap: "105 10 410 280", foam: "165 40 300 230", scrubIn: "110 25 330 250", scrubOut: "105 60 380 230", temp: "110 0 460 290", rinse: "110 0 420 290", check: "160 25 350 220", rack: "140 40 380 250", waterOff: "110 0 420 290", sponge: "150 30 370 260" };
 var RealPractice = class {
   constructor(root, teacher2, ui2) {
     this.root = root;
@@ -7097,39 +6997,35 @@ var RealPractice = class {
     this.video = $2(root, "#realVideo");
     this.stream = null;
     this.camOn = false;
+    this.useCam = true;
+    this.mirror = true;
+    this.index = -1;
+    this.onCam = () => {
+    };
     $2(root, "#realDone").addEventListener("click", () => this.done("button"));
     $2(root, "#realRepeat").addEventListener("click", () => this.teacher.repeat());
     $2(root, "#realHint").addEventListener("click", () => this.openHelp());
-    $2(root, "#realHelpRepeat").addEventListener("click", () => this.teacher.repeat());
-    $2(root, "#realHelpOk").addEventListener("click", () => this.closeHelp());
-    $2(root, "#realMore").addEventListener("click", () => this.answerMore(true));
-    $2(root, "#realNoMore").addEventListener("click", () => this.answerMore(false));
-    root.querySelectorAll("[data-cam]").forEach((b) => b.addEventListener("click", () => this.setCamera(b.dataset.cam === "on", true)));
-    $2(root, "#realCamStart").addEventListener("click", () => this.setCamera(true, true));
-    // v8(12-15): 8단계 그릇 확인(그릇 판별 모델) · 카메라 바꾸기
-    $2(root, "#realCheckBtn").addEventListener("click", () => this.runCheck());
-    $2(root, "#realCamNext").addEventListener("click", () => this.nextCamera());
+    $2(root, "#realCamStart").addEventListener("click", () => this.reopenCamera());
     addEventListener("resize", () => this.placeGuide());
   }
   // ---------- 진행 ----------
   start(settings2) {
-    this.settings = settings2;
+    const r = this.root;
+    this.useCam = settings2.useCam !== false;
     this.guide = settings2.guide || "both";
     this.teacher.muted = this.guide === "picture";
-    this.root.dataset.guide = this.guide;
     this.picStyle = settings2.picStyle || "illust";
-    this.root.dataset.pic = this.picStyle;
-    $2(this.root, "#realAskPic").innerHTML = this.picStyle === "illust" ? `<img src="${ILLUST}ask_more.svg" alt="">` : "";
+    r.dataset.guide = this.guide;
+    r.dataset.use = this.useCam ? "cam" : "";
     this.dishCount = settings2.dishCount || 1;
     this.dish = 0;
-    // v8(12-16): 과정 연습과 같은 순서 · 학습자 손잡이 · 카메라 위치(거울로 보여 줄지)
-    this.lefty = !!settings2.lefty;
-    this.mirror = settings2.camView === "face";
-    this.root.dataset.mirror = this.mirror ? "1" : "";
-    STEPS = buildRealSteps(this.dishCount, this.lefty, settings2.scrubSec || 6);
+    this.fails = 0;
+    this.scrubSec = settings2.scrubSec || 6;
+    STEPS = buildRealSteps(this.dishCount, this.scrubSec);
     TOTAL = STEPS.length;
-    REAL_STAGES = REAL_STAGES_V8;
     this.det = null;
+    this.chk = null;
+    this.handsBusy = false;
     this.index = -1;
     this.finished = false;
     this.helped = {};
@@ -7137,44 +7033,39 @@ var RealPractice = class {
     this.helpPending = null;
     this.startedAt = performance.now();
     this.log = {
-      version: "v4",
+      version: "v9",
       practice: "real",
       startedAt: (/* @__PURE__ */ new Date()).toISOString(),
-      settings: { dishCount: this.dishCount, guide: this.guide, picStyle: this.picStyle },
+      settings: { dishCount: this.dishCount, guide: this.guide, picStyle: this.picStyle, camera: this.useCam },
+      total: TOTAL,
       steps: [],
       events: []
     };
-    this.stepStarted = performance.now();
-    this.root.hidden = false;
-    this.renderStages();
-    this.chk = null;
-    // v8: 그릇 판별 모델을 미리 불러 둔다(8단계에서 바로 쓰게) · 지난번에 카메라를 켜 두었으면 다시 켠다
-    setTimeout(() => window.DishCheckModel?.load(), 1500);
-    // v8(2차): 실전 연습도 카메라를 늘 켠다(선생님 화면에 보낸다)
-    this.setCamera(true);
+    r.hidden = false;
+    if (this.useCam) {
+      // 그릇 판별 모델을 미리 불러 둔다(그릇 확인 단계에서 바로 쓰게)
+      setTimeout(() => this.useCam && !r.hidden && window.DishCheckModel?.load(), 1500);
+      this.setCamera(true);
+      this.startHands();
+    } else this.setCamera(false);
     this.go(0, true);
-    this.startHands();
   }
-  // v8(12-16): 카메라가 켜지면 손 인식을 켠다(처음 한 번은 모델을 읽느라 몇 초 걸린다)
+  // 카메라가 켜지면 손 인식을 켠다(처음 한 번은 모델을 읽느라 몇 초 걸린다)
   async startHands() {
     const token = this.log;
     for (let i = 0; i < 150 && !this.camOn && !this.root.hidden && this.log === token; i++) await new Promise((ok) => setTimeout(ok, 100));
     if (!this.camOn || this.root.hidden || this.log !== token) return;
     this.rh = this.rh || new RealHands();
-    this.rh.status = "loading";
-    this.paintDet(true);
-    const ok = await this.rh.start(this.video, { mirror: this.mirror, lefty: this.lefty });
-    if (this.log !== token || this.root.hidden) return this.rh.stop();
-    if (!ok) this.ui.toast?.("손 인식을 켜지 못했어요. '다 했어요'를 눌러서 넘어가요.", 5e3);
+    const ok = await this.rh.start(this.video, { mirror: this.mirror });
+    if (this.log !== token || this.root.hidden || this.finished) return this.rh.stop();
     this.event("hands", { on: ok, delegate: this.rh.delegate || "" });
-    this.paintDet(true);
+    this.paintDet();
   }
   stop() {
     this.rh?.stop();
+    clearTimeout(this.chkTimer);
     this.root.hidden = true;
-    this.setCheck(false);
-    this.closeHelp(true);
-    $2(this.root, "#realAsk").hidden = true;
+    this.chk = null;
     this.setCamera(false);
     this.teacher.muted = false;
   }
@@ -7187,75 +7078,69 @@ var RealPractice = class {
     if (this.log.events.length > 300) this.log.events.shift();
   }
   stepLabel(step) {
-    return `${step.n}단계 · ${step.title.replace(/\.$/, "")}` + (step.perDish && this.dishCount > 1 ? ` (${step.dishName || this.dish + 1 + "번째 그릇"})` : "");
+    return `${step.n}단계 · ${step.title.replace(/\.$/, "")}` + (step.perDish && this.dishCount > 1 ? ` (${step.dishName})` : "");
   }
-  go(i, first = false, lead = "") {
+  go(i, first = false) {
     this.index = i;
-    const step = STEPS[i];
+    const step = STEPS[i], r = this.root;
     if (step.dishNo != null) this.dish = step.dishNo;
-    // v8(12-16): 손 동작 진행 · 엄지 척은 한 번 내렸다가 다시 들어야 한다(앞 단계에서 든 엄지로 넘어가지 않게)
-    this.det = { p: 0, prog: 0, count: 0, idle: 0, thumbT: 0, thumbProg: 0, thumbBlock: true };
-    if (this.rh) for (const side of ["L", "R"]) Object.assign(this.rh.hands[side], { grab: false, release: false, flip: false });
+    // 엄지 척은 한 번 내렸다가 다시 들어야 한다(앞 단계에서 든 엄지로 넘어가지 않게)
+    this.det = { p: 0, prog: 0, count: 0, idle: 0, one: 0, both: 0, block: true };
+    this.clearSignals();
     this.stepStarted = performance.now();
     this.stepHelp = 0;
     this.hintPress = 0;
     this.helpPending = null;
-    const r = this.root;
-    const hb = $2(r, "#realHint");
-    hb.classList.remove("sent");
-    hb.querySelector("span:last-child").textContent = "도와줘요";
-    $2(r, "#realStepNo").textContent = `${step.n}단계`;
-    $2(r, "#realStepTotal").textContent = TOTAL;
-    $2(r, "#realDots").innerHTML = Array.from({ length: TOTAL }, (_, k) => `<i class="${k + 1 < step.n ? "done" : k + 1 === step.n ? "now" : ""}"></i>`).join("");
+    this.paintHint(false);
+    $2(r, "#realStepNo").textContent = `${step.n} / ${TOTAL}`;
     $2(r, "#realDish").hidden = !step.perDish || this.dishCount < 2;
-    $2(r, "#realDish").textContent = step.dishName || `${this.dish + 1}번째 그릇`;
+    $2(r, "#realDish").textContent = step.dishName || "";
     $2(r, "#realCaption").textContent = step.title;
     this.renderPic($2(r, "#realPic"), step.pic);
     this.renderStages(step.stage);
     this.setCheck(step.stage === "check");
-    this.teacher.say((lead ? lead + " " : "") + (step.stage === "check" && window.DishCheckModel ? CHECK_SAY : step.say), "talk");
+    let say = step.title;
+    if (step.stage === "check" && this.checkMode() !== "none") say = "그릇을 카메라에 보여 줘요.";
+    if (first) say += this.useCam ? " 다 하면 엄지를 들어요." : " 다 하면 '다 했어요'를 눌러요.";
+    this.teacher.say(say, "talk");
     if (!first) chime("ok");
+    this.paintDet();
+  }
+  clearSignals() {
+    if (this.rh) for (const side of ["L", "R"]) Object.assign(this.rh.hands[side], { grab: false, release: false, flip: false });
   }
   done(by) {
-    if (this.finished || !$2(this.root, "#realHelp").hidden) return;
-    // v8: 그릇 확인 단계에서 '확인하기'(다 했어요 단추 · 키보드)는 모델로 그릇을 본다
-    if (by === "button" && this.chk && ["model", "loading"].includes(this.checkMode())) return void this.runCheck();
-    const step = STEPS[this.index];
-    this.log.steps.push({ n: step.n, step: this.stepLabel(step), stage: step.stage, secs: Math.round((performance.now() - this.stepStarted) / 100) / 10, hints: this.stepHelp, by });
-    this.event("confirm", { by });
-    if (step.ask) {
-      this.teacher.say("잘했어요! 닦을 그릇이 더 있나요?", "talk");
-      $2(this.root, "#realAsk").hidden = false;
-      chime("ok");
-      return;
+    if (this.finished || this.index < 0) return;
+    const c = this.chk;
+    // 그릇 확인: '다 했어요'를 누르면 카메라로 본다. 못 볼 때(모델 · 카메라 없음, 두 번 안 보임)는 눈으로 보고 넘어간다
+    if (by === "button" && c) {
+      if (c.state !== "wait") return;
+      const mode = this.checkMode();
+      if (mode === "model" && c.unsure < 2) return void this.runCheck();
+      if (mode === "loading" && !c.waited) {
+        c.waited = true;
+        this.teacher.say("조금만 기다려요.");
+        return;
+      }
     }
+    const step = STEPS[this.index];
+    this.log.steps.push({ n: step.n, step: this.stepLabel(step), stage: step.stage, secs: Math.round((performance.now() - this.stepStarted) / 100) / 10, hints: this.stepHelp, called: !!this.called, by });
+    this.called = false;
+    this.event("confirm", { by });
     if (this.index + 1 >= STEPS.length) return this.finish();
     this.go(this.index + 1);
-  }
-  answerMore(more) {
-    $2(this.root, "#realAsk").hidden = true;
-    this.event("moreDishes", { more });
-    if (more) {
-      this.dish += 1;
-      this.go(STEPS.findIndex((s) => s.n === 4), false, "좋아요! 물을 잠그고, 다음 그릇을 닦아요.");
-    } else {
-      this.go(STEPS.findIndex((s) => s.n === 10));
-    }
   }
   // 선생님 화면에서: 이 단계 건너뛰기
   remoteSkip() {
     if (this.finished) return;
-    this.helped[STEPS[this.index].stage] = true;
-    this.teacherHelped[STEPS[this.index].stage] = true;
+    const s = STEPS[this.index].stage;
+    this.helped[s] = this.teacherHelped[s] = true;
     this.event("skip", { by: "teacher" });
-    if (!$2(this.root, "#realAsk").hidden) return this.answerMore(false);
     this.done("teacher");
   }
   skipToStage(stage2) {
     const i = STEPS.findIndex((s) => s.stage === stage2);
     if (i < 0 || this.finished) return;
-    $2(this.root, "#realAsk").hidden = true;
-    this.closeHelp(true);
     this.event("skipTo", { stage: stage2 });
     this.go(i);
   }
@@ -7265,56 +7150,51 @@ var RealPractice = class {
   confirmDone() {
     this.done("teacher");
   }
-  // ---------- 💡 도와줘요: 같은 단계에서 처음에는 그림 도움 → 다시 하기, 설정한 횟수(helpCallAt)부터 선생님을 부른다 ----------
+  // ---------- 도와줘요: 처음에는 짧은 설명, 설정한 횟수(helpCallAt)부터 선생님을 부른다 ----------
   openHelp() {
-    if (this.finished) return;
+    if (this.finished || paused || this.index < 0) return;
+    const now = performance.now();
+    if (now - (this.helpAt || -1e4) < 800) return;
+    this.helpAt = now;
     this.hintPress += 1;
-    if (this.hintPress >= helpCallAt()) return this.requestHelp("hint");
+    if (this.hintPress >= helpCallAt()) return void this.requestHelp("hint");
     const step = STEPS[this.index];
     this.stepHelp += 1;
     this.helped[step.stage] = true;
     this.event("hint");
-    const box = $2(this.root, "#realHelp");
-    $2(box, "#realHelpList").innerHTML = step.help.map((t, k) => `<li><b>${k + 1}</b><span>${t}</span></li>`).join("");
-    box.hidden = false;
-    this.teacher.say("이렇게 해 봐요. " + step.help.join(" "), "help");
+    this.teacher.sayLines(step.help.map((t) => ({ say: t })), "help", () => setTimeout(() => {
+      // 설명이 끝나면 지금 할 일로 돌아간다(새로 말하지는 않는다)
+      if (STEPS[this.index] === step && !this.finished && !this.helpPending && !this.teacher.talking) this.teacher.setText(step.title);
+    }, 1500));
   }
-  closeHelp(silent = false) {
-    const box = $2(this.root, "#realHelp");
-    if (box.hidden) return;
-    box.hidden = true;
-    if (silent) return;
-    this.event("retry");
-    this.teacher.say("좋아요. 그림처럼 천천히 다시 해 봐요. 다 하면 '다 했어요'를 눌러요.", "talk");
-  }
-  // ---------- 🙋 선생님 부르기(도와줘요 helpCallAt번째부터) ----------
   requestHelp(source = "button") {
     if (this.finished) return false;
     if (this.helpPending) {
-      this.teacher.say("선생님을 불렀어요. 조금만 기다려요.", "help");
+      this.teacher.say("선생님을 불렀어요. 잠깐 기다려요.", "help");
       return false;
     }
     const now = performance.now();
-    if (now - (this.lastCall || 0) < 3e3) return false;
+    if (now - (this.lastCall || -1e4) < 3e3) return false;
     this.lastCall = now;
     const step = STEPS[this.index];
-    this.helped[step.stage] = true;
-    this.teacherHelped[step.stage] = true;
+    this.helped[step.stage] = this.teacherHelped[step.stage] = true;
+    this.called = true;
     this.helpPending = { t: this.secs(), source, step: this.stepLabel(step) };
     this.event("help", { source });
-    this.teacher.say("선생님을 불렀어요. 선생님이 올 때까지 잠깐 기다려요.", "help");
-    const b = $2(this.root, "#realHint");
-    b.classList.add("sent");
-    b.querySelector("span:last-child").textContent = "선생님을 불렀어요";
+    this.teacher.say("선생님을 불렀어요. 잠깐 기다려요.", "help");
+    this.paintHint(true);
     this.ui.helpSent?.(source);
     return true;
+  }
+  paintHint(sent) {
+    const b = $2(this.root, "#realHint");
+    b.classList.toggle("sent", sent);
+    b.querySelector("span:last-child").textContent = sent ? "불렀어요" : "도와줘요";
   }
   ackHelp(text) {
     this.helpPending = null;
     this.event("ack", { text: text || "" });
-    const b = $2(this.root, "#realHint");
-    b.classList.remove("sent");
-    b.querySelector("span:last-child").textContent = "도와줘요";
+    this.paintHint(false);
     this.ui.toast?.(text || "지금 갈게요. 잠깐 기다려요.");
     this.teacher.say(text || "지금 갈게요. 잠깐 기다려요.", "happy");
   }
@@ -7326,10 +7206,12 @@ var RealPractice = class {
   }
   finish() {
     this.finished = true;
+    this.chk = null;
+    this.rh?.stop();
     chime("done");
-    this.teacher.say("설거지를 끝까지 마쳤어요! 정말 잘했어요.", "happy");
+    this.teacher.say("끝까지 했어요! 정말 잘했어요.", "happy");
     this.renderStages("done");
-    $2(this.root, "#realDots").querySelectorAll("i").forEach((i) => i.className = "done");
+    this.paintDet();
     const secs = Math.round((performance.now() - this.startedAt) / 1e3);
     this.log.totalSecs = secs;
     this.log.helped = { ...this.helped };
@@ -7342,129 +7224,114 @@ var RealPractice = class {
       teacherHelped: this.teacherHelped,
       dishes: this.dish + 1,
       secs,
-      counts: { hint: count("hint"), help: count("help"), retry: count("retry") },
+      counts: { hint: count("hint"), help: count("help"), retry: 0 },
       log: this.log
     });
   }
-  // ---------- v8(12-16): 손 동작으로 다음 단계로(매 프레임) ----------
+  // ---------- 손 동작으로 다음 단계로(매 프레임) ----------
   tick(now) {
-    if (this.root.hidden) return;
-    const rh = this.rh, step = STEPS[this.index], det = step?.detect, st = this.det;
-    if (rh?.on) rh.draw($2(this.root, "#realOverlay"), $2(this.root, ".real-cam-view"), det?.hand || null);
-    if (!rh?.on || this.finished || !st || !step || this.handsBusy) return this.paintDet();
+    if (this.root.hidden || this.index < 0) return;
+    const rh = this.rh, step = STEPS[this.index], det = step.detect, st = this.det;
+    if (rh?.on) rh.draw($2(this.root, "#realOverlay"), $2(this.root, ".real-cam-view"));
     const dt = Math.min(0.25, (now - (st.last || now)) / 1e3);
     st.last = now;
-    if (!$2(this.root, "#realHelp").hidden || this.chk?.state === "busy") return this.paintDet();
-    const side = det?.hand ? rh.side(det.hand) : null, H = side ? rh.hands[side] : null;
-    let ok = false;
-    if (det) {
-      if (det.kind === "hands2") {
-        st.p = rh.hands.L.present && rh.hands.R.present ? st.p + dt : Math.max(0, st.p - dt);
-        st.prog = st.p / det.secs;
-      } else if (det.kind === "move") {
-        if (H.present && H.active) st.p += dt;
+    if (paused || this.finished || this.handsBusy) return;
+    if (this.chk) this.tickCheck(now, dt);
+    // 오래 걸리면 한 번 더 알려 준다
+    st.idle += dt;
+    if (!st.nagged && st.idle > 30 && !this.helpPending && !this.chk && !speechBusy()) {
+      st.nagged = true;
+      this.event("nag");
+      this.teacher.say(`${step.title} ${rh?.on && this.camOn ? "다 하면 엄지를 들어요." : "다 하면 '다 했어요'를 눌러요."}`, "help");
+    }
+    if (!rh?.on || !this.camOn) return this.paintDet();
+    const hs = [rh.hands.L, rh.hands.R].filter((h) => h.present), up = hs.filter((h) => h.thumb).length;
+    if (!up) st.block = false;
+    // 두 손 엄지 척: 선생님 부르기
+    st.both = up === 2 ? st.both + dt : 0;
+    if (st.both >= RP_BOTH) {
+      st.both = st.one = 0;
+      st.block = true;
+      return void this.requestHelp("thumbs");
+    }
+    // 한 손 엄지 척: 다 했어요
+    st.one = up === 1 && !st.block && (!this.chk || this.chk.state === "wait") ? st.one + dt : 0;
+    if (st.one >= RP_THUMB) {
+      st.one = 0;
+      st.block = true;
+      return this.chk ? this.done("button") : this.handsDone("thumb");
+    }
+    // 손 동작: 할 일을 다 말한 뒤부터 센다(말이 끊기지 않게). 두 손 가운데 아무 손이나 하면 된다
+    if (det && speechBusy()) this.clearSignals();
+    else if (det && !up) {
+      const take = (key) => ["L", "R"].map((s) => rh.take(s, key) && rh.hands[s].present).some(Boolean);
+      if (det.kind === "move") {
+        if (hs.some((h) => h.active)) st.p += dt;
         st.prog = st.p / det.secs;
       } else if (det.kind === "squeeze") {
-        if (rh.take(side, "grab") && H.present) {
+        if (take("grab")) {
           st.count++;
           chime("tick");
-          this.teacher.say(["하나!", "둘!", "셋!"][st.count - 1] || "좋아요!");
         }
         st.prog = st.count / det.count;
       } else if (det.kind === "flip") {
-        if (rh.take(side, "flip") && H.present) st.prog = 1;
+        if (take("flip")) st.prog = 1;
       } else if (det.kind === "hold") {
-        st.p = H.present && H.fist ? st.p + dt : Math.max(0, st.p - dt * 2);
+        st.p = hs.some((h) => h.fist) ? st.p + dt : Math.max(0, st.p - dt * 2);
         st.prog = st.p / det.secs;
       }
-      ok = det.kind !== "confirm" && st.prog >= 1;
-    }
-    // 엄지 척(👍)을 0.6초 보여 주면 '다 했어요'(그릇 확인 단계에서는 그릇을 본다)
-    const thumb = rh.hands.L.present && rh.hands.L.thumb || rh.hands.R.present && rh.hands.R.thumb;
-    if (!thumb) st.thumbBlock = false;
-    st.thumbT = thumb && !st.thumbBlock ? st.thumbT + dt : 0;
-    st.thumbProg = Math.min(1, st.thumbT / 0.6);
-    if (st.thumbT >= 0.6) {
-      st.thumbT = 0;
-      st.thumbBlock = true;
-      if (step.stage === "check") {
-        if (this.chk?.state === "clean") this.handsDone("thumb");
-        else this.runCheck();
-      } else this.handsDone("thumb");
-      return this.paintDet();
-    }
-    if (ok) return this.handsDone("hands");
-    // 오래 걸리면 한 번 더 알려 준다
-    st.idle += dt;
-    if (!st.nagged && st.idle > 25) {
-      st.nagged = true;
-      this.event("nag");
-      this.teacher.say(!det || det.kind === "confirm" ? "다 했으면 카메라에 엄지 척을 보여 줘요. 어려우면 '도와줘요'를 눌러요." : `${step.help[1] || step.help[0]} 어려우면 '도와줘요'를 눌러요.`, "help");
+      if (st.prog >= 1) return this.handsDone("hands");
     }
     this.paintDet();
   }
   handsDone(by) {
-    if (this.handsBusy) return;
+    const step = STEPS[this.index];
     this.handsBusy = true;
     this.det.prog = 1;
-    this.paintDet(true);
+    this.paintDet();
     setTimeout(() => {
       this.handsBusy = false;
-      if (!this.finished && !this.root.hidden) this.done(by);
+      if (!this.finished && !this.root.hidden && !paused && STEPS[this.index] === step) this.done(by);
     }, 500);
   }
-  // 카메라 위: 두 손이 보이는지 · 지금 할 손 동작과 진행
-  paintDet(force = false) {
-    const r = this.root, step = STEPS[this.index], det = step?.detect, st = this.det || {}, rh = this.rh;
-    const dn = this.lefty ? "오른손" : "왼손", sn = this.lefty ? "왼손" : "오른손";
-    let bar = "";
-    if (rh) {
-      if (rh.status === "loading") bar = '<span class="rh-chip">손 인식을 준비하고 있어요…</span>';
-      else if (rh.status === "error") bar = `<span class="rh-chip bad">손 인식을 켜지 못했어요 · '다 했어요'로 넘어가요</span>`;
-      else if (rh.on) {
-        const D = rh.role("D"), S = rh.role("S");
-        bar = `<span class="rh-chip d${D.present ? " ok" : ""}">그릇 손(${dn}) ${D.present ? "✓" : "?"}</span><span class="rh-chip s${S.present ? " ok" : ""}">수세미 손(${sn}) ${S.present ? "✓" : "?"}</span>`;
-      }
-    }
-    const hb = $2(r, "#realHandBar");
-    if (hb.dataset.html !== bar) {
-      hb.dataset.html = bar;
-      hb.innerHTML = bar;
-    }
+  // 카메라 아래쪽 알약: 지금 할 일과 얼마나 했는지
+  paintDet() {
+    const r = this.root, step = STEPS[this.index], st = this.det || {}, rh = this.rh, box = $2(r, "#realDet"), c = this.chk;
     let label = "", prog = 0;
-    if (step && !this.finished) {
-      if (step.stage === "check") {
-        label = "그릇을 흰 상자에 비추고 엄지 척 👍";
-        prog = st.thumbProg || 0;
-      } else if (!det || det.kind === "confirm") {
-        label = "다 했으면 엄지 척 👍";
-        prog = st.thumbProg || 0;
-      } else {
-        const sec = (v) => Math.min(det.secs, Math.floor(v || 0));
-        label = det.label + (det.kind === "squeeze" ? ` ${st.count || 0}/${det.count}` : det.kind === "flip" ? "" : ` ${sec(st.p)}/${det.secs}초`) + " · 또는 엄지 척 👍";
-        prog = Math.max(st.prog || 0, st.thumbProg || 0);
-      }
+    if (this.camOn && step && !this.finished) {
+      if (st.both > 0.3) {
+        label = "선생님을 불러요";
+        prog = st.both / RP_BOTH;
+      } else if (this.handsBusy) {
+        label = "좋아요!";
+        prog = 1;
+      } else if (c) {
+        const mode = this.checkMode();
+        label = c.state === "busy" ? "보고 있어요" : c.state === "clean" ? "깨끗해요" : c.state === "food" ? "음식물이 남았어요" : c.state === "bubble" ? "거품이 남았어요" : mode === "loading" ? "준비하고 있어요" : mode === "none" || c.unsure >= 2 ? "깨끗하면 엄지 척" : "흰 상자 안에 보여 줘요";
+        prog = c.state !== "wait" ? 1 : Math.max(c.still / RP_STILL, (st.one || 0) / RP_THUMB);
+      } else if (rh?.status === "on") {
+        label = "다 하면 엄지 척";
+        prog = Math.max(st.prog || 0, (st.one || 0) / RP_THUMB);
+      } else if (rh?.status !== "error") label = "손을 볼 준비를 해요";
     }
-    const box = $2(r, "#realDet");
-    box.hidden = !rh?.on || !step || this.finished;
-    if (box.querySelector("span").textContent !== label) box.querySelector("span").textContent = label;
+    box.hidden = !label;
+    const sp = box.querySelector("span");
+    if (sp.textContent !== label) sp.textContent = label;
     box.querySelector("b").style.width = Math.round(Math.min(1, prog) * 100) + "%";
-    box.dataset.kind = det?.kind || "confirm";
-    box.classList.toggle("done", !!this.handsBusy);
+    r.dataset.checkState = c?.state || "";
   }
   // ---------- 그리기 ----------
   renderStages(now) {
-    const ol = $2(this.root, "#realStages");
     const idx = now === "done" ? REAL_STAGES.length : REAL_STAGES.findIndex((s) => s.id === now);
-    ol.innerHTML = REAL_STAGES.map((s, i) => `<li class="${i < idx ? "done" : i === idx ? "now" : ""}">${s.label}</li>`).join("");
+    $2(this.root, "#realStages").innerHTML = REAL_STAGES.map((s, i) => `<li class="${i < idx ? "done" : i === idx ? "now" : ""}">${s.label}</li>`).join("");
   }
   renderPic(el, name) {
     if (this.picStyle === "illust" && SVG_PICS[name]) {
-      el.innerHTML = `<img class="rp-svg" src="${ILLUST}${illustFile(SVG_PICS[name])}.svg" alt="">`;
+      // 그림 양옆의 빈 자리를 잘라 반쪽 칸에 크게 보여 준다
+      el.innerHTML = `<img class="rp-svg" src="${ILLUST}${illustFile(SVG_PICS[name])}.svg#svgView(viewBox(${RP_CROP[name].replaceAll(" ", ",")}))" alt="">`;
       return;
     }
-    const layers = PICS[name] || [];
-    el.innerHTML = '<div class="rp-box">' + layers.map((L) => {
+    el.innerHTML = '<div class="rp-box">' + (PICS[name] || []).map((L) => {
       if (L.crop) {
         const [sx, sy, sw, sh] = L.crop;
         const bw = 1600 / sw * 100, bh = 900 / sh * 100;
@@ -7476,135 +7343,131 @@ var RealPractice = class {
       return `<img class="rp-img ${L.cls || ""}" src="${picSrc(R, L.img)}" alt="" style="left:${L.l}%;top:${L.t}%;width:${L.w}%;${L.flip ? "transform:scaleX(-1);" : ""}">`;
     }).join("") + "</div>";
   }
-  // ---------- v8(12-15): 8단계 그릇 확인 — 그릇 판별 모델(js/dishcheck.js) ----------
-  // 카메라 앞 흰 상자 안에 그릇을 비추고 [확인하기] → 깨끗해요 / 음식물이 남았어요 / 거품이 남았어요
-  //   깨끗하면 다음 단계로, 음식물이면 4단계(안쪽 닦기)로, 거품이면 7단계(헹구기)로 돌아간다
-  //   카메라나 모델을 쓸 수 없으면 예전처럼 눈으로 살펴보고 '다 했어요'
+  // ---------- 그릇 확인: 흰 상자 안에 그릇을 들고 2초 가만히 있으면 그릇 판별 모델(js/dishcheck.js)이 본다 ----------
   setCheck(on) {
-    const r = this.root;
     clearTimeout(this.chkTimer);
-    this.chkOff?.();
-    this.chkOff = null;
-    if (!on) {
-      this.chk = null;
-      r.dataset.check = "";
-      $2(r, "#realCheck").hidden = true;
-      $2(r, "#realDone span:last-child").textContent = "다 했어요";
-      return;
-    }
-    const M = window.DishCheckModel;
-    this.chk = { state: "idle", p: null, tries: 0, result: null };
-    r.dataset.check = "on";
-    $2(r, "#realCheck").hidden = false;
-    if (M) {
-      if (!M.ready) M.load();
-      this.chkOff = M.onProgress(() => this.paintCheck());
-      if (!this.camOn) this.setCamera(true);
-    }
-    this.paintCheck();
+    this.chk = on ? { state: "wait", p: null, tries: 0, unsure: 0, still: 0, base: null, prev: null, baseAt: performance.now() + 500, sampleAt: 0, motion: 99, present: false, needMove: false, moveSince: 0 } : null;
+    this.root.dataset.check = on ? "on" : "";
+    if (on && this.useCam && window.DishCheckModel && !window.DishCheckModel.ready) window.DishCheckModel.load();
+    this.placeGuide();
   }
-  // 모델로 확인할 수 있는지: model(된다) · loading(모델 받는 중) · nocam(카메라 없음) · none(모델 없음)
+  // model(된다) · loading(모델 받는 중) · none(카메라나 모델 없음 → 눈으로 본다)
   checkMode() {
     const M = window.DishCheckModel;
-    if (!M) return "none";
-    if (!this.camOn) return this.camBusy ? "loading" : "nocam";
-    if (!M.ready) return M.loading ? "loading" : "none";
-    return "model";
+    if (!M || !this.camOn) return "none";
+    return M.ready ? "model" : M.loading ? "loading" : "none";
   }
-  paintCheck() {
-    const c = this.chk, r = this.root;
-    if (!c) return;
-    const mode = this.checkMode(), M = window.DishCheckModel;
-    r.dataset.checkMode = mode;
-    r.dataset.checkState = c.state;
-    const pct = (k) => c.p ? Math.round(c.p[k] * 100) : null;
-    $2(r, "#realCheck").querySelectorAll("[data-k]").forEach((li, k) => {
-      const v = pct(k);
-      li.querySelector("b").style.width = (v ?? 0) + "%";
-      li.querySelector("em").textContent = v == null ? "–" : v + "%";
-      li.classList.toggle("win", !!c.p && c.result === ["clean", "food", "bubble"][k]);
-    });
-    const st = $2(r, "#realCheckStatus");
-    st.textContent = c.state === "busy" ? "그릇을 보고 있어요… 움직이지 말고 잠깐 기다려요" : c.state === "clean" ? `깨끗해요! (${pct(0)}%)` : c.state === "food" ? `음식물이 남았어요 (${pct(1)}%) · 다시 닦아요` : c.state === "bubble" ? `거품이 남았어요 (${pct(2)}%) · 다시 헹궈요` : c.state === "unsure" ? "잘 안 보여요. 그릇을 상자 안에 크게, 밝게 비춰요" : c.state === "error" ? "확인하지 못했어요. 눈으로 살펴보고 '다 했어요'를 눌러요" : mode === "model" ? "그릇을 흰 상자 안에 비추고 '확인하기'를 눌러요" : mode === "loading" ? `그릇 판별 모델을 준비하고 있어요 ${Math.round((M?.progress || 0) * 100)}%` : mode === "nocam" ? "카메라를 켜면 그릇이 깨끗한지 봐 줘요. 카메라 없이는 눈으로 살펴봐요" : "눈으로 살펴보고 '다 했어요'를 눌러요";
-    st.dataset.state = c.state;
-    const btn = $2(r, "#realCheckBtn");
-    btn.hidden = mode === "none" || mode === "nocam";
-    btn.disabled = mode !== "model" || c.state === "busy";
-    btn.lastElementChild.textContent = c.tries ? "다시 확인하기" : "확인하기";
-    $2(r, "#realDone span:last-child").textContent = mode === "model" || mode === "loading" ? c.state === "clean" ? "다음으로" : "확인하기" : "다 했어요";
-    this.placeGuide();
+  // 흰 상자 안을 작게(24x24 회색) 줄여서 앞 장면과 얼마나 다른지 본다
+  sample() {
+    const v = this.video;
+    if (!v.videoWidth) return null;
+    const c = this.cv || (this.cv = Object.assign(document.createElement("canvas"), { width: 24, height: 24 })), x = c.getContext("2d", { willReadFrequently: true });
+    const w = v.videoWidth, h = v.videoHeight, s = Math.min(w, h) * (window.DishCheckModel?.GUIDE || 0.8);
+    x.drawImage(v, (w - s) / 2, (h - s) / 2, s, s, 0, 0, 24, 24);
+    const d = x.getImageData(0, 0, 24, 24).data, g = new Float32Array(576);
+    for (let i = 0, j = 0; i < d.length; i += 4, j++) g[j] = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+    return g;
+  }
+  tickCheck(now, dt) {
+    const c = this.chk;
+    if (c.state !== "wait" || this.checkMode() !== "model") return;
+    if (now >= c.sampleAt) {
+      c.sampleAt = now + 90;
+      const g = this.sample();
+      if (g) {
+        const diff = (a) => g.reduce((s, v, i) => s + Math.abs(v - a[i]), 0) / g.length;
+        c.motion = c.prev ? diff(c.prev) : 99;
+        c.prev = g;
+        if (!c.base && now >= c.baseAt) c.base = g;
+        // 그릇이 상자 안에 들어왔는지: 처음 장면과 달라졌거나, 손이 상자 가까이 있다
+        const w = this.video.videoWidth, h = this.video.videoHeight, s = Math.min(w, h) * 0.88;
+        const handIn = this.rh?.on && ["L", "R"].some((k) => {
+          const q = this.rh.hands[k];
+          return q.present && Math.abs(q.x - w / 2) < s / 2 && Math.abs(q.y - h / 2) < s / 2;
+        });
+        c.present = handIn || !!c.base && diff(c.base) > 14;
+      }
+    }
+    if (c.needMove) {
+      c.moveSince += dt;
+      if (c.motion > 10 || c.moveSince > 4) c.needMove = false;
+    }
+    c.still = c.unsure < 2 && c.present && c.motion < 7 && !c.needMove && !speechBusy() ? c.still + dt : Math.max(0, c.still - dt * 3);
+    if (c.still >= RP_STILL) this.runCheck();
   }
   // 카메라 화면에 모델이 보는 자리(가운데 정사각형)를 흰 상자로 보여 준다
   placeGuide() {
     const box = $2(this.root, "#realChkBox"), v = this.video, view = v.parentElement;
-    const on = !!this.chk && this.camOn && v.videoWidth > 0;
+    const on = !!this.chk && this.camOn && v.videoWidth > 0 && !!window.DishCheckModel;
     box.hidden = !on;
     if (!on) return;
     const W = view.clientWidth, H = view.clientHeight, k = Math.min(W / v.videoWidth, H / v.videoHeight);
-    const s = Math.min(v.videoWidth, v.videoHeight) * (window.DishCheckModel?.GUIDE || 0.8) * k;
+    const s = Math.min(v.videoWidth, v.videoHeight) * (window.DishCheckModel.GUIDE || 0.8) * k;
     Object.assign(box.style, { width: s + "px", height: s + "px", left: (W - s) / 2 + "px", top: (H - s) / 2 + "px" });
   }
   async runCheck() {
     const c = this.chk;
-    if (!c || c.state === "busy" || this.finished) return;
-    if (c.state === "clean") return void this.done("check");
-    const mode = this.checkMode();
-    if (mode === "loading") {
-      this.teacher.say("그릇 판별을 준비하고 있어요. 조금만 기다려요.", "talk");
-      return;
-    }
-    if (mode !== "model") return void this.done("button");
+    if (!c || c.state !== "wait" || this.finished) return;
     c.state = "busy";
-    this.paintCheck();
-    this.teacher.say("그릇을 상자 안에 들고 잠깐 기다려요.", "talk");
+    c.still = 0;
+    this.paintDet();
     let res;
     try {
-      if (!this.video.videoWidth) await new Promise((ok) => setTimeout(ok, 400));
-      res = await window.DishCheckModel.check(this.video);
+      res = await window.DishCheckModel.check(this.video, 3, 150);
     } catch (err) {
       console.warn("그릇 판별 실패", err);
       if (this.chk !== c) return;
-      c.state = "error";
-      this.paintCheck();
+      c.state = "wait";
+      c.unsure = 2;
+      this.teacher.say("눈으로 봐요. 깨끗하면 엄지를 들어요.", "help");
       return;
     }
     if (this.chk !== c) return;
     c.tries++;
     c.p = res.p;
-    c.result = res.result;
-    c.state = res.result;
+    c.result = c.state = res.result;
     const pc = res.p.map((v) => Math.round(v * 100));
     const TEXT = { clean: `깨끗해요 (${pc[0]}%)`, food: `음식물이 남았어요 (${pc[1]}%)`, bubble: `거품이 남았어요 (${pc[2]}%)`, unsure: `잘 안 보여요 (깨끗 ${pc[0]} · 음식물 ${pc[1]} · 거품 ${pc[2]}%)` };
     this.event("check", { result: res.result, p: pc, text: TEXT[res.result], n: c.tries });
-    this.paintCheck();
+    this.paintDet();
+    // 결과를 끝까지 말한 뒤에 움직인다. 그만하기 창이 떠 있으면 닫힐 때까지 기다린다
+    const then = (fn) => {
+      const run = () => this.chk !== c ? void 0 : paused ? void (this.chkTimer = setTimeout(run, 400)) : fn();
+      this.chkTimer = setTimeout(() => whenQuiet(run, 6e3, () => this.chk === c), 1200);
+    };
     if (res.result === "clean") {
       chime("ok");
-      this.teacher.say("깨끗해요! 잘 헹궜어요. 다음으로 가요.", "happy");
-      this.chkTimer = setTimeout(() => this.chk === c && this.done("check"), 3200);
-    } else if (res.result === "food") {
-      this.teacher.say("음식물이 남았어요. 수세미로 다시 닦아요.", "talk");
-      this.chkTimer = setTimeout(() => this.chk === c && this.checkBack(4, "음식물이 남은 곳을 다시 닦아요."), 3800);
-    } else if (res.result === "bubble") {
-      this.teacher.say("거품이 남았어요. 물에 다시 헹궈요.", "talk");
-      this.chkTimer = setTimeout(() => this.chk === c && this.checkBack(7, "거품이 남지 않게 다시 헹궈요."), 3800);
-    } else {
-      this.teacher.say("잘 안 보여요. 그릇을 상자 안에 크게 비추고 다시 눌러요.", "talk");
+      this.teacher.say("깨끗해요!", "happy");
+      return then(() => this.done("check"));
     }
+    if (res.result === "unsure") {
+      c.unsure++;
+      this.teacher.say(c.unsure >= 2 ? "눈으로 봐요. 깨끗하면 엄지를 들어요." : "잘 안 보여요. 가까이 보여 줘요.", "help");
+      return then(() => Object.assign(c, { state: "wait", needMove: true, moveSince: 0 }));
+    }
+    this.helped.check = true;
+    this.fails = (this.failDish === this.dish ? this.fails : 0) + 1;
+    this.failDish = this.dish;
+    if (this.fails >= TEACHER_AFTER) {
+      this.fails = 0;
+      this.requestHelp("check");
+      return then(() => this.done("teacher"));
+    }
+    this.teacher.say(res.result === "food" ? "음식물이 남았어요. 다시 닦아요." : "거품이 남았어요. 다시 헹궈요.", "help");
+    then(() => this.redo(res.result));
   }
-  // 그릇 확인에서 다시 하기: 이 단계를 기록하고 n단계로 돌아간다(같은 그릇)
-  checkBack(n, lead) {
+  // 다시 할 단계를 끼워 넣는다(음식물: 다시 닦기 → 헹구기 → 확인, 거품: 다시 헹구기 → 확인)
+  redo(kind) {
     const step = STEPS[this.index];
     this.log.steps.push({ n: step.n, step: this.stepLabel(step), stage: step.stage, secs: Math.round((performance.now() - this.stepStarted) / 100) / 10, hints: this.stepHelp, by: "check" });
-    // v8(12-16): 과정 연습처럼 다시 할 단계를 끼워 넣는다(음식물: 다시 닦기 → 헹구기 → 확인, 거품: 다시 헹구기 → 확인)
-    const add = buildRealRedo(n === 4 ? "food" : "bubble", { dishNo: step.dishNo ?? this.dish, dishName: step.dishName || "그릇" }, this.lefty, this.settings.scrubSec || 6);
-    STEPS.splice(this.index + 1, 0, ...add);
+    STEPS.splice(this.index + 1, 0, ...buildRealRedo(kind, step, this.scrubSec));
     STEPS.forEach((x, k) => x.n = k + 1);
-    TOTAL = STEPS.length;
-    this.go(this.index + 1, false, lead);
+    TOTAL = this.log.total = STEPS.length;
+    this.go(this.index + 1);
   }
-  // ---------- v8: 카메라(멈추면 다시 연결 · 고른 카메라 기억) ----------
+  // ---------- 카메라(멈추면 다시 연결 · 직접 고른 카메라만 기억) ----------
   async openStream(id) {
-    const stream = await camOpen("real", id || (await camPicked("hand"))?.deviceId || null);
+    const stream = await camOpen("real", id);
     this.stream?.getTracks().forEach((t) => t.stop());
     this.stream = stream;
     this.video.srcObject = stream;
@@ -7614,7 +7477,10 @@ var RealPractice = class {
     this.camId = tr?.getSettings().deviceId || id;
     this.camLabel = tr?.label || "";
     this.camList = await camList();
-    $2(this.root, "#realCamNext").hidden = this.camList.length < 2;
+    // 나를 보는 카메라(노트북 · 태블릿 앞)는 거울처럼, 싱크대를 보는 카메라(USB · 뒤)는 그대로 보여 준다
+    this.mirror = camFacesMe(this.camLabel);
+    this.root.dataset.mirror = this.mirror ? "1" : "";
+    if (this.rh) this.rh.mirror = this.mirror;
     if (!this.watch) this.watch = new CamWatch(this.video, async () => {
       try {
         await this.openStream(this.camId);
@@ -7627,93 +7493,107 @@ var RealPractice = class {
     this.video.onloadedmetadata = () => this.placeGuide();
   }
   camHealth(s) {
-    const r = this.root;
-    r.dataset.camHealth = s;
-    $2(r, "#realCamState").textContent = s === "retry" ? "카메라 그림이 멈춰서 다시 연결하고 있어요" : s === "lost" ? "카메라가 멈췄어요. '켜기'를 다시 눌러요" : "";
+    this.root.dataset.camHealth = s;
     if (s === "retry" || s === "lost" || s === "ok" && this.camWasBad) {
-      if (this.log && !this.finished) this.event("camHealth", { state: s });
+      if (this.log && !this.finished && !this.root.hidden) this.event("camHealth", { state: s });
       this.camWasBad = s !== "ok";
     }
     if (s === "lost") {
-      this.camOn = false;
-      this.stream?.getTracks().forEach((t) => t.stop());
-      this.stream = null;
-      this.video.srcObject = null;
-      r.dataset.cam = "off";
-      r.querySelectorAll("[data-cam]").forEach((b) => b.classList.toggle("on", b.dataset.cam === "off"));
+      this.closeStream();
+      this.paintCam("카메라가 멈췄어요");
     }
-    this.paintCheck();
+  }
+  closeStream() {
+    this.camOn = false;
+    this.stream?.getTracks().forEach((t) => t.stop());
+    this.stream = null;
+    this.video.srcObject = null;
+  }
+  paintCam(msg = "") {
+    this.camMsg = msg;
+    this.root.dataset.cam = this.camOn ? "on" : "off";
+    $2(this.root, "#realCamMsg").textContent = this.camBusy ? "카메라를 켜고 있어요" : msg || "카메라가 꺼졌어요";
+    $2(this.root, "#realCamStart").hidden = !!this.camBusy;
+    if (this.index >= 0 && !this.root.hidden) this.paintDet();
+    this.placeGuide();
+    this.onCam();
   }
   async nextCamera() {
     const list = this.camList || [];
-    if (list.length < 2) return;
-    const i = list.findIndex((d) => d.deviceId === this.camId);
+    if (list.length < 2 || this.camBusy) return;
+    const was = this.camId, i = list.findIndex((d) => d.deviceId === was);
+    this.camBusy = true;
     try {
       await this.openStream(list[(i + 1) % list.length].deviceId);
       camRemember("real", this.camLabel);
-      this.ui.toast?.(`카메라를 바꿨어요: ${camLabelShort(this.camLabel) || "다른 카메라"}`, 3e3);
     } catch {
       this.ui.toast?.("그 카메라를 켜지 못했어요.");
-    }
-  }
-  camInfo() {
-    return { on: this.camOn, health: this.camOn ? this.watch?.state || "waiting" : this.root.dataset.camHealth === "lost" ? "lost" : "off", ago: this.camOn ? this.watch?.ago ?? null : null, label: camLabelShort(this.camLabel) };
-  }
-  // ---------- 📷 카메라(선택) ----------
-  // v8: user = 학습자가 켜기 · 끄기를 직접 눌렀는지(다음 연습에서도 그대로 켜 두려고 기억한다)
-  async setCamera(on, user = false) {
-    const r = this.root;
-    r.querySelectorAll("[data-cam]").forEach((b) => b.classList.toggle("on", b.dataset.cam === "on" === on));
-    if (user) try {
-      on ? localStorage.setItem("cam.realOn", "1") : localStorage.removeItem("cam.realOn");
-    } catch {
-    }
-    if (!on) {
-      this.camOn = false;
-      this.watch?.detach();
-      this.stream?.getTracks().forEach((t) => t.stop());
-      this.stream = null;
-      this.video.srcObject = null;
-      r.dataset.cam = "off";
-      this.paintCheck();
-      return;
-    }
-    if (this.camOn || this.camBusy) return;
-    this.camBusy = true;
-    this.paintCheck();
-    try {
-      await this.openStream(this.camId);
-      this.camOn = true;
-      r.dataset.cam = "on";
-      camRemember("real", this.camLabel);
-      if (this.log && !this.finished) this.event("camera", { on: true });
-    } catch (err) {
-      console.warn(err);
-      this.camOn = false;
-      r.dataset.cam = "off";
-      r.querySelectorAll("[data-cam]").forEach((b) => b.classList.toggle("on", b.dataset.cam === "off"));
-      this.ui.toast?.(err?.name === "NotAllowedError" ? "카메라를 쓸 수 없어요. 주소창 옆 자물쇠를 눌러 허용해요. 카메라 없이도 할 수 있어요." : "카메라를 켜지 못했어요. 카메라 없이도 할 수 있어요.");
+      try {
+        await this.openStream(was);
+      } catch {
+        this.closeStream();
+      }
     }
     this.camBusy = false;
-    this.paintCheck();
+    this.paintCam();
+  }
+  camInfo() {
+    return { on: this.camOn, health: this.camOn ? this.watch?.state || "waiting" : this.root.dataset.camHealth === "lost" ? "lost" : "off", ago: this.camOn ? this.watch?.ago ?? null : null, label: camLabelShort(this.camLabel || "") };
+  }
+  // 연습 중에 카메라가 꺼졌을 때 [카메라 켜기]
+  async reopenCamera() {
+    await this.setCamera(true);
+    if (this.camOn && !this.rh?.on) this.startHands();
+  }
+  async setCamera(on) {
+    this.camWant = on;
+    if (!on) {
+      this.watch?.detach();
+      this.closeStream();
+      this.root.dataset.camHealth = "";
+      this.paintCam();
+      return false;
+    }
+    if (this.camOn || this.camBusy) return this.camOn;
+    this.camBusy = true;
+    this.paintCam();
+    let msg = "";
+    try {
+      await this.openStream(null);
+      this.camOn = true;
+      if (this.log && !this.finished && !this.root.hidden) this.event("camera", { on: true });
+    } catch (err) {
+      console.warn(err);
+      this.closeStream();
+      msg = err?.name === "NotAllowedError" ? "주소창 왼쪽 자물쇠에서 카메라를 허용해요" : "카메라를 찾지 못했어요";
+    }
+    this.camBusy = false;
+    // 켜는 동안 '카메라 없이 하기'나 '뒤로'를 눌렀으면 도로 끈다
+    if (!this.camWant) {
+      this.watch?.detach();
+      this.closeStream();
+      msg = "";
+    }
+    this.paintCam(msg);
+    return this.camOn;
   }
   // ---------- 선생님 화면에 보낼 것 ----------
   snapshot(stagesForTeacher) {
-    const step = STEPS[this.index];
+    const step = STEPS[this.index], c = this.chk, pc = c?.p?.map((v) => Math.round(v * 100));
     const count = (fn) => this.log.events.filter(fn).length;
     return {
       task: "real",
       mode: "real",
       finished: !!this.finished,
-      elapsed: this.secs(),
+      elapsed: this.finished ? this.log.totalSecs : this.secs(),
       stage: this.finished ? "done" : step ? step.stage : "done",
       stages: stagesForTeacher || REAL_STAGES,
-      step: step ? { id: "real-" + step.n, label: this.stepLabel(step), redo: false, index: step.n - 1, total: TOTAL } : null,
+      step: step ? { id: "real-" + step.n, label: this.stepLabel(step), redo: !!step.redo, index: step.n - 1, total: TOTAL } : null,
       say: this.teacher.last,
-      progress: step ? (step.n - 1) / TOTAL : 1,
+      progress: this.finished ? 1 : step ? (step.n - 1) / TOTAL : 1,
       confirming: null,
       helpPending: this.helpPending,
-      check: this.chk ? { state: this.chk.state, p: this.chk.p } : null,
+      check: c ? { state: c.state, live: c.state === "busy" ? "그릇을 보고 있어요" : pc ? `${{ clean: "깨끗해요", food: "음식물이 남았어요", bubble: "거품이 남았어요", unsure: "잘 안 보여요" }[c.result]} (깨끗 ${pc[0]} · 음식물 ${pc[1]} · 거품 ${pc[2]}%)` : "그릇을 기다려요" } : null,
       events: this.log.events.slice(-30),
       checks: [],
       counts: {
@@ -7725,47 +7605,39 @@ var RealPractice = class {
       }
     };
   }
-  // 선생님 화면용 학습 화면 그림: 단계 번호 · 할 일 · 안내 문장
+  // 선생님 화면용 학습 화면 그림: 단계 번호 · 할 일 · 선생님 말
   paintScreen(c, w, h3) {
-    const step = STEPS[this.index];
-    c.fillStyle = "#fbf7ee";
+    const step = STEPS[this.index], font = "Pretendard, 'Apple SD Gothic Neo', sans-serif";
+    c.fillStyle = "#ffffff";
     c.fillRect(0, 0, w, h3);
-    c.fillStyle = "#ffd23f";
+    if (!step) return true;
+    const css = getComputedStyle(document.documentElement);
+    c.fillStyle = css.getPropertyValue("--accent").trim() || "#FEE500";
     c.fillRect(0, 0, w, 52);
-    c.fillStyle = "#5a4300";
-    c.font = "900 24px NanumSquareRound, Pretendard, sans-serif";
-    c.fillText(this.finished ? "🎉 끝까지 마쳤어요" : `${step.n}단계 / ${TOTAL}단계${step.perDish ? ` · ${this.dish + 1}번째 그릇` : ""}`, 16, 35);
-    c.fillStyle = "#2b2620";
-    c.font = "900 34px NanumSquareRound, Pretendard, sans-serif";
+    c.fillStyle = css.getPropertyValue("--accent-ink").trim() || "#1D1D1F";
+    c.font = `800 24px ${font}`;
+    c.fillText(this.finished ? "끝까지 마쳤어요" : `${step.n} / ${TOTAL}${step.perDish && this.dishCount > 1 ? ` · ${step.dishName}` : ""}`, 16, 35);
+    c.fillStyle = "#1D1D1F";
+    c.font = `800 34px ${font}`;
     wrap(c, this.finished ? "설거지를 끝까지 마쳤어요!" : step.title, 16, 112, w - 32, 42);
-    c.font = "700 20px NanumSquareRound, Pretendard, sans-serif";
-    c.fillStyle = "#6b6255";
-    wrap(c, this.teacher.last || "", 16, 220, w - 32, 28);
+    c.font = `600 20px ${font}`;
+    c.fillStyle = "#6E6E73";
+    if (!this.finished && this.teacher.last !== step.title) wrap(c, this.teacher.last || "", 16, 220, w - 32, 28);
     return true;
   }
   paintCamera(c, w, h3) {
     const v = this.video;
-    if (!this.camOn || !v || v.readyState < 2) return false;
-    if (!this.chk) {
-      c.drawImage(v, 0, 0, w, h3);
-      return true;
-    }
-    // v8: 그릇 확인 중에는 모델이 보는 자리(가운데 상자)와 결과를 선생님 화면에도 보여 준다
+    if (!this.camOn || !v || v.readyState < 2 || !v.videoWidth) return false;
     c.fillStyle = "#2b2f33";
     c.fillRect(0, 0, w, h3);
     const k = Math.min(w / v.videoWidth, h3 / v.videoHeight), dw = v.videoWidth * k, dh = v.videoHeight * k;
     c.drawImage(v, (w - dw) / 2, (h3 - dh) / 2, dw, dh);
+    if (!this.chk) return true;
+    // 그릇 확인 중에는 모델이 보는 자리(가운데 상자)도 보여 준다
     const s = Math.min(v.videoWidth, v.videoHeight) * (window.DishCheckModel?.GUIDE || 0.8) * k;
     c.strokeStyle = "#fff";
     c.lineWidth = 3;
     c.strokeRect((w - s) / 2, (h3 - s) / 2, s, s);
-    const ch = this.chk, pc = ch.p ? ch.p.map((x) => Math.round(x * 100)) : null;
-    const label = ch.state === "busy" ? "그릇을 보는 중…" : pc ? { clean: "깨끗해요", food: "음식물이 남았어요", bubble: "거품이 남았어요", unsure: "잘 안 보여요" }[ch.result] + ` · 깨끗 ${pc[0]} 음식물 ${pc[1]} 거품 ${pc[2]}%` : "그릇 확인 · 상자 안에 비추기";
-    c.fillStyle = ch.result === "clean" ? "rgba(31,107,62,0.92)" : ch.result === "food" || ch.result === "bubble" ? "rgba(178,58,11,0.92)" : "rgba(20,20,20,0.75)";
-    c.fillRect(0, h3 - 34, w, 34);
-    c.fillStyle = "#fff";
-    c.font = "700 17px Pretendard, sans-serif";
-    c.fillText(label, 10, h3 - 11);
     return true;
   }
 };
@@ -8283,6 +8155,8 @@ function rinseZones(face, land, low, big) {
   if (land === "out") return { zones: [], why: "noWater" };
   const z = /^sym/.test(land || "") ? symbolZone(face, +land.slice(3)) : null;
   if (z) return { zones: face === "I" && low && low !== z ? [z, low] : [z], from: z };
+  // 바깥쪽: 문양을 보여 주려면 그쪽을 들어 올리므로 내려간 쪽은 정반대다 → 카메라에 보이는 문양 쪽만 씻는다
+  if (face === "O") return big ? { zones: [big], from: big } : { zones: [], why: "closer" };
   if (low) return { zones: [low] };
   if (low === null) return { zones: [], why: "tilt" };
   return big ? { zones: [big] } : { zones: [], why: "closer" };
@@ -8330,6 +8204,13 @@ var Kit = class {
     this.video.playsInline = true;
     this.onChange = () => {
     };
+    // 연습 중에 USB 카메라를 꽂으면 키트는 그 카메라로 바꾼다
+    navigator.mediaDevices?.addEventListener?.("devicechange", async () => {
+      const c = this.camera;
+      if (c.status !== "on" || c.virt || c.health === "retry") return;
+      const { best } = await camBest("kit");
+      if (c.status === "on" && !c.virt && best && best.deviceId !== c.id) this.startCamera(null);
+    });
   }
   get supported() {
     return !!navigator.bluetooth;
@@ -8619,7 +8500,7 @@ var Kit = class {
     this.camWatch.attach(stream);
   }
   // remember: 이 카메라를 '키트 카메라'로 기억할지(화면으로 연습에서 켤 때는 기억하지 않는다)
-  async startCamera(id = null, remember = true) {
+  async startCamera(id = null, remember = true, pick = false) {
     const c = this.camera;
     c.status = "finding";
     c.lost = false;
@@ -8628,7 +8509,7 @@ var Kit = class {
       await this.openCamStream(id);
       c.status = "on";
       c.virt = !remember;
-      if (remember) camRemember("kit", c.label);
+      if (pick) camRemember("kit", c.label);
       try {
         localStorage.setItem("cam.kitOn", "1");
       } catch {
@@ -8675,13 +8556,14 @@ var Kit = class {
       was = localStorage.getItem("cam.kitOn") === "1";
     } catch {
     }
-    if (force || was || c.lost) this.startCamera(c.id);
+    // 예전에 켜진 카메라가 아니라 지금 가장 알맞은 카메라(키트는 USB)를 켠다
+    if (force || was || c.lost) this.startCamera(null);
   }
   nextCamera() {
     const c = this.camera;
     if (c.list.length < 2) return null;
     const i = c.list.findIndex((d) => d.deviceId === c.id);
-    return this.startCamera(c.list[(i + 1) % c.list.length].deviceId);
+    return this.startCamera(c.list[(i + 1) % c.list.length].deviceId, true, true);
   }
   stopCameraTracks() {
     this.camera.stream?.getTracks().forEach((t) => t.stop());
@@ -11598,7 +11480,7 @@ var KitPractice = class {
       const low = bySymbol && !offline ? lowZone(this.view.tilt, face, timing("rinseTilt"), this.lowZ) : void 0;
       this.lowZ = low || null;
       if (bySymbol) symbolCam.lookAt(face, offline ? null : this.view.tilt);
-      const water = bySymbol ? rinseZones(face, offline ? null : symbolCam.landing(), low, cam.zone) : { zones: zones.includes(cam.zone) ? [cam.zone] : [] };
+      const water = bySymbol ? rinseZones(face, offline ? null : symbolCam.landing(), low, face === "O" ? symbolCam.facing() || cam.zone : cam.zone) : { zones: zones.includes(cam.zone) ? [cam.zone] : [] };
       const act = water.zones.filter((z) => zones.includes(z));
       if (bySymbol) cam.zone = act[0] || null;
       cam.zones = act;
@@ -12086,7 +11968,7 @@ var KitConnect = class {
     cam.dataset.state = cs;
     // v8: 그림이 멈추면 다시 연결하는 중인지 · 멈췄는지 · 어떤 카메라인지(아이폰 · 내장 카메라면 알려 준다)
     const ch = k.camera.health, cname = camLabelShort(k.camera.label);
-    const far = cs === "on" && (CAM_FAR.test(k.camera.label || "") || CAM_BUILTIN.test(k.camera.label || "") && k.camera.list.some((d) => CAM_KIT.test(d.label)));
+    const far = cs === "on" && (CAM_FAR.test(k.camera.label || "") || CAM_BUILTIN.test(k.camera.label || "") && k.camera.list.some((d) => camScore(d, "kit", "") <= 10));
     $4(cam, ".k-row-state").textContent = !usable && cs === "on" ? (ch === "retry" ? `그림이 멈춰서 다시 연결하고 있어요 (${k.camWatch.tries}/3)` : "켜졌어요 · 선생님 화면에 보여요 (문양 인식은 키트 실행 파일로 열 때만)") + (cname ? ` · ${cname}` : "") : !usable ? k.camera.lost ? "카메라 그림이 멈췄어요. USB 선을 다시 꽂고 '카메라 켜기'를 눌러요" : "켜면 선생님 화면에서 볼 수 있어요 (문양 인식은 키트 실행 파일로 열 때만)" : cs === "on" ? (ch === "retry" ? `그림이 멈춰서 다시 연결하고 있어요 (${k.camWatch.tries}/3)` : ch === "waiting" ? "그림을 기다리고 있어요" : this.symbolCam.state === "noServer" ? "문양 인식 서버를 기다리고 있어요" : "연결됐어요 · 그릇 문양을 가까이 대 봐요") + (cname ? ` · ${cname}` : "") + (far ? " · 키트 카메라가 아니에요. '다른 카메라'를 눌러요" : "") : cs === "finding" ? "찾고 있어요" : k.camera.lost ? "카메라 그림이 멈췄어요. USB 선을 다시 꽂고 '카메라 켜기'를 눌러요" : "켜 두면 물에 댔는지 카메라로 보고 넘어가요";
     const cb = $4(cam, "[data-camera]");
     cb.textContent = cs === "on" ? "끄기" : "카메라 켜기";
@@ -12528,6 +12410,8 @@ var SymbolCam = class {
     this.land = null;
     this.landNext = null;
     this.landAt = 0;
+    this.faceId = this.faceNext = null;
+    this.faceAt = 0;
   }
   lookAt(face, tilt = null) {
     this.tilt = tilt;
@@ -12538,6 +12422,20 @@ var SymbolCam = class {
   // 물이 떨어지는 자리. 문양이 손에 가려 잠깐 못 봐도 1초는 바로 앞의 자리로 본다
   landing(now = performance.now()) {
     return this.land && now - this.landAt < LAND_KEEP_MS ? this.land : null;
+  }
+  // 물줄기에 가장 가까운 문양(두 번 이어서 같을 때). 바깥쪽에서 물 닿는 자리를 못 정했을 때 쓴다
+  findFacing() {
+    const now = performance.now(), at = streamPoint();
+    const list = this.found.map((m) => ({ id: m.id, d: Math.hypot(m.x - at.x, m.y - at.y) })).sort((p, q) => p.d - q.d);
+    const id = list.length && list[0].d < 0.45 ? list[0].id : null;
+    if (id != null && id === this.faceNext) {
+      this.faceId = id;
+      this.faceAt = now;
+    }
+    this.faceNext = id;
+  }
+  facing(now = performance.now()) {
+    return this.faceId != null && now - this.faceAt < LAND_KEEP_MS ? symbolZone(this.face, this.faceId) : null;
   }
   findLanding(res) {
     const now = performance.now(), at = streamPoint();
@@ -12621,6 +12519,7 @@ var SymbolCam = class {
     this.state = "on";
     this.found = rows.filter((row) => Array.isArray(row) && row.length >= 5 && row.every(Number.isFinite) && SYMBOLS[row[0]]).map(([id, x, y, size, score, site]) => ({ id, x, y, size, score, site })).sort((a, b) => b.size - a.size);
     this.findLanding(res);
+    this.findFacing();
     // 가장 크게 보이는 문양 하나. 한번 가까워지면 조금 작아져도(85%) 계속 물에 닿은 것으로 본다
     const near = timing("symbolNear") / 100;
     const top = this.found[0];
@@ -13749,14 +13648,19 @@ var TASK_STEP = {
       ctx2.log("pick", { text: "설거지" });
       ctx2.brand("dish");
       ctx2.hint("");
-      ctx2.say("좋아요! 설거지를 해 봐요.", "happy");
       f.classList.add("walk");
       ctx2.after(450, () => f.classList.add("zoom"));
-      // v8(12-16 5차): 그림이 다 커지고(1.5초) '좋아요! 설거지를 해 봐요.'를 끝까지 말한 뒤에 넘어간다
-      ctx2.after(1500, () => ctx2.whenQuiet(() => {
+      // 딩동 소리와 겹치지 않게 조금 뒤에 말하고, 다 말한 뒤 0.7초를 더 쉬고 넘어간다. 말이 끝났다는 신호가 안 와도 14초 뒤에는 넘어간다
+      let gone = false;
+      const go = () => {
+        if (gone) return;
+        gone = true;
         ctx2.ready();
         ctx2.next();
-      }));
+      };
+      const t0 = performance.now();
+      ctx2.after(350, () => ctx2.say("좋아요! 설거지를 해 봐요.", "happy", () => ctx2.after(Math.max(700, 2200 - (performance.now() - t0)), go)));
+      ctx2.after(14e3, go);
     });
   },
   onHelp(ctx2) {
@@ -14166,8 +14070,6 @@ var Intro = class {
     const d = this.def;
     if (!d) return;
     box.querySelector("#introGateTitle").innerHTML = d.gate;
-    box.querySelector("#introGatePic").innerHTML = versionThumb("6.1");
-    box.querySelector("#introGateVer").textContent = this.withVideo ? "오늘 할 일 고르기 → 동기부여 영상(1분)" : "오늘 할 일 고르기";
   }
   start() {
     const d = this.def;
@@ -14191,7 +14093,7 @@ var Intro = class {
     return {
       el: this.main,
       result: this.result,
-      say: (t, mood = "talk") => this.teacher.say(t, mood),
+      say: (t, mood = "talk", onEnd = null) => this.teacher.say(t, mood, onEnd),
       // v8(12-16 5차): 지금 말이 끝나면 하기(같은 단계에 있을 때만)
       whenQuiet: (fn, max = 6e3) => {
         const c = self._ctx;
@@ -14454,7 +14356,7 @@ var SPEED = { slow: { rate: 0.82, help: 1.4 }, normal: { rate: 1, help: 1 }, fas
 var PRACTICE = {
   kit: { start: "키트 연결하기" },
   virtual: { start: "연습 시작하기" },
-  real: { start: "연습 시작하기" }
+  real: { start: "다음" }
 };
 var stagesEl = $5("#stages");
 var stageList = STAGES;
@@ -14654,7 +14556,7 @@ function choiceGroup(box, items, nowId, cls, inner, onPick) {
   });
 }
 var INTRO_CHOICES = [
-  { id: "on", name: "시작 이야기", desc: '"같이 해요, 자립" 첫 화면 → 할 일(설거지) 고르기 → 동기부여 영상' },
+  { id: "on", name: "시작 이야기", desc: '첫 화면 → 할 일(설거지) 고르기 → 동기부여 영상' },
   { id: "off", name: "시작 이야기 없이", desc: '바로 "어떻게 연습할까요?"로 시작해요.' }
 ];
 choiceGroup(
@@ -15654,8 +15556,8 @@ $5("#devBack").addEventListener("click", () => {
   setIndex.build();
   $5("#devBtn").focus();
 });
-var SCREENS = ["#people", "#records", "#introStart", "#modeSelect", "#appSettings", "#devSettings", "#start", "#summary", "#leaveAsk", "#kitConnect", "#kitLevel"];
-var HERO_SCREENS = ["#people", "#records", "#introStart", "#modeSelect", "#appSettings", "#devSettings", "#start", "#kitConnect", "#kitLevel"];
+var SCREENS = ["#people", "#records", "#introStart", "#modeSelect", "#appSettings", "#devSettings", "#start", "#summary", "#leaveAsk", "#kitConnect", "#realConnect", "#kitLevel"];
+var HERO_SCREENS = ["#people", "#records", "#introStart", "#modeSelect", "#appSettings", "#devSettings", "#start", "#kitConnect", "#realConnect", "#kitLevel"];
 function show(id) {
   // 시작 이야기를 껐으면 학습자 목록을 읽기 전에 한 번 불린다 → 그때는 아래 learner.js 끝에서 다시 부른다
   if (id === "#modeSelect" && people) {
@@ -15686,8 +15588,9 @@ var isHelpKey = (e) => !e.repeat && (HELP_KEYS.includes(e.key) || e.code === "Ke
 // v7: 메뉴 화면(연습 화면 밖)에서 도와줘요를 누르면 할 일을 말로 알려 주고 누를 단추를 반짝인다
 var MENU_HELP = {
   "intro-gate": () => ["'시작하기'를 눌러요.", "#introGo"],
-  mode: () => $5("#people").classList.contains("hidden") ? ["'키트로 연습하기'를 눌러요.", "#modeOptions .k-option.main"] : ["이름을 눌러요.", "#peopleList button"],
-  setup: () => ["'연습 시작하기'를 눌러요.", "#startBtn"],
+  mode: () => $5("#people").classList.contains("hidden") ? [button.id === "e" ? "'키트 연습'을 눌러요." : "'키트로 연습하기'를 눌러요.", "#modeOptions .k-option.main"] : ["이름을 눌러요.", "#peopleList button"],
+  setup: () => [`'${$5("#startBtn").textContent}'를 눌러요.`, "#startBtn"],
+  "real-connect": () => $5("#rcStart").hidden ? ["'카메라 켜기'를 눌러요.", "#rcCam"] : ["'연습 시작하기'를 눌러요.", "#rcStart"],
   "kit-connect": () => $5("#kitStartBtn").disabled ? ["'그릇 키트 연결하기'를 눌러요. 키트를 고르고 '페어링'을 눌러요.", "#kitConnect [data-itda]"] : ["'다음'을 눌러요.", "#kitStartBtn"],
   "kit-level": () => ["하나를 골라 눌러요.", "#kitLevels .k-level"],
   done: () => ["'다시 연습하기'나 '처음으로'를 눌러요.", "#againBtn"]
@@ -15712,7 +15615,7 @@ function menuHelp() {
   return true;
 }
 $5("#realOption").hidden = false;
-var BRANDS = { jarip: "같이 해요, 자립", dish: "같이 해요, 설거지" };
+var BRANDS = { jarip: "잇다(ITDA)", dish: "잇다 · 설거지" };
 function setBrand(b) {
   if (document.body.dataset.brand === b) return;
   const first = !document.body.dataset.brand;
@@ -15794,8 +15697,6 @@ function syncSetup() {
   // v8(12-16): 과정 연습 · 실전 연습은 카메라를 고른다
   document.querySelectorAll(".virtual-only").forEach((el) => el.hidden = p !== "virtual");
   document.querySelectorAll(".cam-only").forEach((el) => el.hidden = p !== "real");
-  paintInputNote();
-  if (p === "real") paintCamPick();
 }
 document.querySelectorAll("#teacherChoices .choice").forEach((b) => b.addEventListener("click", () => {
   document.querySelectorAll("#teacherChoices .choice").forEach((x) => x.classList.toggle("selected", x === b));
@@ -15810,11 +15711,6 @@ document.querySelectorAll(".seg[data-name]").forEach((seg) => seg.addEventListen
   settings[seg.dataset.name] = isNaN(+v) ? v : +v;
   saveSetup();
 }));
-$5('.seg[data-name="input"]')?.addEventListener("click", () => {
-  handTried = false;
-  $5("#inputNote").classList.remove("error");
-  paintInputNote();
-});
 $5("#reselectBtn").addEventListener("click", () => {
   screen = "mode";
   show("#modeSelect");
@@ -15836,7 +15732,7 @@ connect.markerCam = markerCam;
 var symbolCam = new SymbolCam(kit);
 connect.symbolCam = symbolCam;
 // v7: 카메라 학습(수세미 찾기). js/camlearn.js가 없으면 수세미 단계는 예전처럼 안내만 한다
-var camLive = window.CamLearn ? new window.CamLearn.Live(() => kit.camera.status === "on" ? kit.video : null, () => timing("spongeZone") / 100, streamPoint) : null;
+var camLive = window.CamLearn ? new window.CamLearn.Live(() => kit.camera.status === "on" ? kit.video : null, () => timing("spongeZone") / 100, streamPoint, () => timing("spongeNear") / 100) : null;
 practice.camLive = camLive;
 connect.camLive = camLive;
 kit.onChange = () => {
@@ -15845,7 +15741,7 @@ kit.onChange = () => {
 };
 var current = () => {
   if (settings.practice === "kit" && (screen === "kit" || screen === "done")) return practice;
-  if (screen === "real") return real;
+  if (screen === "real" || screen === "done" && settings.practice === "real") return real;
   return screen === "virtual" || screen === "done" ? game : null;
 };
 link.init().then((s) => {
@@ -16096,18 +15992,7 @@ function begin() {
   paintWhoChips();
   const p = settings.practice;
   const sp = SPEED[settings.speed] || SPEED.normal;
-  // v8(12-16): '카메라로 하기'를 고르면 먼저 카메라와 손 인식을 켠다(v3처럼). 못 켜면 이번에는 마우스로 한다
-  // v8(12-16 2차): 마우스 · 터치 모드는 없앴다 — 과정 연습은 늘 카메라(내 손)로 한다. 카메라를 못 켜면 시작하지 않고 알려 준다
-  // v8(12-16 4차): 화면으로 연습하기는 다시 마우스 · 터치로 한다. 카메라(손 인식)는 실전 연습에서만 켠다
-  settings.input = p === "real" ? "camera" : "touch";
-  if (p === "real" && !input.camReady && !handTried) {
-    handTried = true;
-    startHands().then((ok) => {
-      if (ok) begin();
-      else handTried = false;
-    });
-    return;
-  }
+  settings.input = "touch";
   // v8(12-16 5차): 화면으로 연습하기 — 학습자 카메라가 켜질 때까지(최대 3초) 기다렸다가 화면과 첫 안내를 같이 시작한다
   // (카메라를 켜는 동안 브라우저가 잠깐 멈춰서, 말은 먼저 나오고 화면은 늦게 바뀌는 일이 있었다)
   if (p === "virtual" && !camWaited) {
@@ -16115,7 +16000,7 @@ function begin() {
     const from = screen, btn = $5("#startBtn"), label = btn.textContent;
     const slow = setTimeout(() => {
       btn.disabled = true;
-      btn.textContent = "카메라를 켜고 있어요…";
+      btn.textContent = "준비하고 있어요…";
     }, 200);
     Promise.race([Promise.resolve(virtualCamera()).catch(() => {
     }).then(() => camSettled(3e3)), new Promise((ok) => setTimeout(ok, 3e3))]).then(() => {
@@ -16136,60 +16021,71 @@ function begin() {
     if (kit.ready && screen === "done") return afterConnect();
     return openConnect();
   }
+  // 실전 연습: 카메라 준비 화면으로. 끝난 화면에서 다시 하면 같은 방법(카메라 · 카메라 없이)으로 바로 시작한다
+  if (p === "real") return screen === "done" ? startReal(real.useCam) : openRealConnect();
   stage(false);
-  // v8(2차): 화면으로 연습해도 학습자 카메라를 켠다(학습자 화면 구석 · 선생님 화면). 카메라로 하기(손 인식)는 그 카메라를 쓴다
-  // v8(12-16): 화면으로 연습은 고른 카메라(없으면 노트북 카메라)를, 키트는 키트 카메라를 켠다
-  if (p === "kit") kit.ensureCamera(true);
-  else if (!(settings.input === "camera" && input.camReady)) virtualCamera();
-  // v8(12-16 3차): 실전 연습도 과정 연습과 같은 가상 싱크대 화면으로 한다(손 인식 + 엄지 척)
+  // v8(2차): 화면으로 연습해도 학습자 카메라를 켠다(선생님 화면에 보낸다)
+  virtualCamera();
   screen = "virtual";
   teacher.setKind(settings.teacher);
   teacher.rateScale = sp.rate;
   $5("#confirm").hidden = true;
   $5("#hud").classList.remove("hidden");
-  // v8(12-16): 학습자의 손잡이(선생님이 명단에서 정함)
-  const lefty = p === "real" && personOf(people.now)?.hand === "L";
-  input.lefty = lefty;
-  game.lefty = lefty;
-  const hands = settings.input === "camera" && input.camReady;
-  $5("#hud").dataset.mode = hands ? "camera" : "touch";
+  $5("#hud").dataset.mode = "touch";
   canvas.classList.add("shown");
-  buildStages(p === "real" ? REAL_GAME_STAGES : STAGES);
-  // 실전 연습: 카메라가 내 쪽에서 싱크대를 보면 거울처럼 뒤집지 않는다(왼손이 화면 왼쪽)
-  const noMirror = p === "real" && settings.camView !== "face";
-  if (!!input.noMirror !== noMirror) {
-    input.leftLabel = null;
-    input.labelVotes = {};
-  }
-  input.noMirror = noMirror;
-  input.mode = hands ? "camera" : "touch";
-  input.enabled = !hands;
+  buildStages(STAGES);
+  input.mode = "touch";
+  input.enabled = true;
   input.resetTouch();
-  game.start({ ...settings, check: p === "real", confirm: "off", helpScale: sp.help }, input.mode);
+  game.start({ ...settings, confirm: "off", helpScale: sp.help }, input.mode);
 }
-// v8(12-16): 카메라로 하기 — 카메라를 켜고 손 인식 모델을 불러온다(처음 한 번, 몇 초 걸림)
-var handTried = false;
 var preview = $5("#preview");
-async function startHands() {
-  const st = $5("#inputNote"), btn = $5("#startBtn");
-  btn.disabled = true;
-  st.classList.remove("error");
-  $5("#start").classList.remove("hidden");
-  try {
-    await input.startCamera($5("#video"), (t) => st.textContent = t);
-    st.textContent = "";
-    paintCamPick();
-  } catch (err) {
-    console.warn("손 인식 카메라를 켜지 못했어요", err);
-    $5("#video").srcObject?.getTracks?.().forEach((t) => t.stop());
-    $5("#video").srcObject = null;
-    st.classList.add("error");
-    st.textContent = err?.name === "NotAllowedError" ? "카메라를 쓸 수 없어요. 주소창 왼쪽 자물쇠에서 카메라를 허용하고 다시 눌러 주세요." : "카메라 손 인식을 켜지 못했어요. 카메라 연결을 확인하고 다시 눌러 주세요.";
-    btn.disabled = false;
-    return false;
+// ---------- 실전 연습: 카메라 준비(키트 연결 화면과 같은 모양) ----------
+function openRealConnect() {
+  screen = "real-connect";
+  stage(true);
+  show("#realConnect");
+  real.setCamera(true);
+  // 손 인식 파일을 미리 읽어 둔다(연습을 시작할 때 기다리지 않게)
+  window.ItdaHands?.load?.().catch?.(() => {
+  });
+}
+function paintRealConnect() {
+  const row = $5("#rcRow"), on = real.camOn, v = $5("#rcVideo");
+  row.dataset.state = on ? "on" : real.camMsg ? "lost" : "";
+  row.querySelector(".k-row-state").textContent = on ? "켜졌어요" : real.camBusy ? "켜고 있어요" : real.camMsg || "꺼져 있어요";
+  $5("#rcCam").hidden = on || !!real.camBusy;
+  $5("#rcNext").hidden = !on || (real.camList || []).length < 2;
+  $5("#rcView").hidden = !on;
+  $5("#rcView").dataset.mirror = real.mirror ? "1" : "";
+  if (v.srcObject !== real.stream) {
+    v.srcObject = real.stream;
+    if (real.stream) v.play().catch(() => {
+    });
   }
-  btn.disabled = false;
-  return true;
+  const b = $5("#rcStart");
+  b.hidden = !on;
+}
+real.onCam = paintRealConnect;
+$5("#rcCam").addEventListener("click", () => real.setCamera(true));
+$5("#rcNext").addEventListener("click", () => real.nextCamera());
+$5("#rcStart").addEventListener("click", () => startReal(true));
+$5("#rcNone").addEventListener("click", () => startReal(false));
+$5("#realConnectBack").addEventListener("click", () => {
+  real.setCamera(false);
+  screen = "setup";
+  show("#start");
+});
+function startReal(useCam) {
+  const sp = SPEED[settings.speed] || SPEED.normal;
+  stage(false);
+  show(null);
+  $5("#hud").classList.add("hidden");
+  screen = "real";
+  paused = false;
+  realTeacher.setKind(settings.teacher);
+  realTeacher.rateScale = sp.rate;
+  real.start({ ...settings, useCam });
 }
 // v8(12-16): 화면으로 연습할 때 켤 카메라(손 인식이 아니어도 학습자 화면 구석 · 선생님 화면에 보낸다)
 async function virtualCamera() {
@@ -16211,53 +16107,6 @@ function camSettled(ms = 3e3) {
   });
 }
 var camWaited = false, kitCamWaited = false;
-// v8(12-16): 어떤 카메라를 쓸지 고르기 — 노트북 카메라 · USB 카메라 · Mac에서는 가까이 있는 아이폰(연속성 카메라)도 목록에 나온다
-// 카메라를 한 번 허용하기 전에는 브라우저가 카메라 이름을 알려 주지 않아서 [카메라 찾기]로 먼저 허용을 받는다
-async function paintCamPick() {
-  const sel = $5("#camSelect");
-  if (!sel) return;
-  const named = (await camList()).filter((d) => d.label), saved = camSaved("hand");
-  const opt = (v, t) => `<option value="${escapeHTML(v)}">${escapeHTML(t)}</option>`;
-  sel.innerHTML = opt("", "자동으로 고르기 (노트북 카메라 먼저)") + named.map((d) => opt(d.label, camLabelShort(d.label))).join("") + (saved && !named.some((d) => d.label === saved) ? opt(saved, camLabelShort(saved) + " (지금 연결 안 됨)") : "");
-  sel.value = saved || "";
-  $5("#camFind").hidden = named.length > 0;
-  $5("#camHint").hidden = !/mac/i.test(navigator.platform || navigator.userAgent || "");
-}
-$5("#camFind").addEventListener("click", async () => {
-  const st = $5("#inputNote");
-  try {
-    const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-    s.getTracks().forEach((t) => t.stop());
-    st.classList.remove("error");
-    paintInputNote();
-  } catch (err) {
-    st.classList.add("error");
-    st.textContent = err?.name === "NotAllowedError" ? "카메라를 쓸 수 없어요. 주소창 왼쪽의 자물쇠에서 카메라를 허용해 주세요." : "카메라를 찾지 못했어요. 카메라가 연결됐는지 확인해 주세요.";
-  }
-  paintCamPick();
-});
-$5("#camSelect").addEventListener("change", (e) => {
-  const v = e.target.value;
-  if (v) camRemember("hand", v);
-  else camForget("hand");
-  // 이미 켜 둔 손 카메라는 끄고, 시작할 때 고른 카메라로 다시 켠다
-  if (input.camReady) {
-    $5("#video").srcObject?.getTracks?.().forEach((t) => t.stop());
-    $5("#video").srcObject = null;
-    input.camReady = false;
-  }
-  handTried = false;
-  $5("#inputNote").classList.remove("error");
-  paintInputNote();
-});
-navigator.mediaDevices?.addEventListener?.("devicechange", () => {
-  if (settings.practice === "real") paintCamPick();
-});
-function paintInputNote() {
-  const st = $5("#inputNote");
-  if (!st || st.classList.contains("error")) return;
-  st.textContent = settings.practice !== "real" ? "마우스나 손가락으로 화면 속 그릇을 닦아요." : (input.camReady ? "" : "시작하면 카메라와 손 인식을 준비해요(처음 한 번 몇 초 걸려요). ") + "카메라가 싱크대와 두 손을 함께 볼 수 있게 놓아 주세요. 다 한 단계는 엄지 척(👍)으로 넘어가요.";
-}
 function goHome() {
   // 중간에 그만한 연습도 한 단계라도 했으면 남긴다
   if (screen === "kit") saveRun("kit", practice.log, !!practice.log?.totalSecs);
@@ -16268,7 +16117,6 @@ function goHome() {
   paused = false;
   stopSpeech();
   input.enabled = false;
-  handTried = false;
   checker.close();
   game.rcClose?.();
   real.stop();
@@ -16695,7 +16543,7 @@ function runOf(kind, log, done) {
   const t0 = Date.parse(log.startedAt) || Date.now();
   const steps = log.steps || [];
   const k = kind === "kit" ? new Set(steps.map((s) => s.id)).size : old ? Math.max(0, ...steps.map((s) => s.n || 0)) : new Set(steps.map((s) => s.stage)).size;
-  const tot = kind === "kit" ? log.level?.steps?.length || k : old ? 11 : stageList.length;
+  const tot = kind === "kit" ? log.level?.steps?.length || k : old ? log.total || 11 : stageList.length;
   return {
     t: t0,
     end: Date.now(),
@@ -17100,6 +16948,7 @@ canvas.addEventListener("pointermove", (e) => {
 function learnerState() {
   const s = learnerStateBase(), g = current(), p = personOf(people.now);
   s.who = p ? { id: p.id, name: p.name, c: p.c } : null;
+  s.theme = themeColors();
   s.people = people.list.map(({ id, name, c }) => ({ id, name, c }));
   s.run = g?.log?.startedAt && ["kit", "real", "virtual", "done"].includes(screen) ? Date.parse(g.log.startedAt) : null;
   s.cam = camInfo();
@@ -17112,7 +16961,7 @@ function learnerState() {
 }
 function camInfo() {
   if (screen === "virtual" && input.mode === "camera") return { on: !!input.camReady, health: input.camReady ? "ok" : "off", ago: null, label: "손 인식" };
-  if (screen === "real") return real.camInfo();
+  if (screen === "real" || screen === "real-connect" || screen === "done" && settings.practice === "real") return real.camInfo();
   const c = kit.camera;
   return { on: c.status === "on", health: c.status === "on" ? c.health || "waiting" : c.lost ? "lost" : "off", ago: c.status === "on" ? kit._camWatch?.ago ?? null : null, label: camLabelShort(c.label) };
 }
@@ -17137,7 +16986,7 @@ function learnerStateBase() {
   if (screen === "intro") return { ...intro.snapshot(), phase: screen, practice: settings.practice, camera: false };
   if (screen === "intro-gate") return { phase: screen, practice: settings.practice, task: "intro", intro: { version: intro.def?.id, name: intro.def?.name }, finished: false, step: null, stages: [], events: [] };
   const g = current();
-  const base = { phase: screen, practice: settings.practice, camera: screen === "real" ? real.camOn : screen === "virtual" && input.mode === "camera" ? !!input.camReady : kit.camera.status === "on" };
+  const base = { phase: screen, practice: settings.practice, camera: screen === "real" || screen === "real-connect" || screen === "done" && settings.practice === "real" ? real.camOn : screen === "virtual" && input.mode === "camera" ? !!input.camReady : kit.camera.status === "on" };
   if (!g) return { ...base, task: settings.practice, finished: false, step: null, stages: [], events: [] };
   if (g === real) return { ...real.snapshot(REAL_STAGES), ...base };
   if (g === practice) return { ...practice.snapshot(), ...base };
@@ -17146,7 +16995,7 @@ function learnerStateBase() {
 function paintScreen(c, w, h3) {
   if (screen === "intro") return intro.paintScreen(c, w, h3);
   if (settings.practice === "kit") return screen === "kit" || screen === "done" ? practice.paintScreen(c, w, h3) : false;
-  if (screen === "real") return real.paintScreen(c, w, h3);
+  if (screen === "real" || screen === "done" && settings.practice === "real") return real.paintScreen(c, w, h3);
   if (screen !== "virtual" && screen !== "done") return false;
   c.drawImage(canvas, 0, 0, w, h3);
   const say = teacher.last;
@@ -17161,7 +17010,7 @@ function paintScreen(c, w, h3) {
 }
 function paintCamera(c, w, h3) {
   if (screen === "kit") return practice.paintCamera(c, w, h3);
-  if (screen === "real") return real.paintCamera(c, w, h3);
+  if (screen === "real" || screen === "real-connect" || screen === "done" && settings.practice === "real") return real.paintCamera(c, w, h3);
   // v8(12-16): 카메라로 하기(손 인식)면 그 카메라를 거울처럼 보낸다
   if (screen === "virtual" && input.mode === "camera") return drawVideo(c, w, h3, input.video, true);
   // v8(2차): 화면으로 연습 · 메뉴 화면에서도 켜 둔 학습자 카메라를 보낸다
@@ -17183,10 +17032,10 @@ function drawVideo(c, w, h3, v, mirror) {
   c.restore();
   return true;
 }
-// v8(2차): 연습 화면 오른쪽 아래 작은 카메라 화면(키트 · 화면으로 연습). 그림이 멈추면 '다시 연결 중'을 보여 준다
+// v8(2차): 연습 화면 오른쪽 아래 작은 카메라 화면(키트 연습만. 화면 연습은 선생님 화면에만 보낸다). 그림이 멈추면 '다시 연결 중'을 보여 준다
 var pip = { el: $5("#camPip"), cv: $5("#camPip canvas"), at: 0 };
 function paintPip(now) {
-  const show = (screen === "kit" || screen === "virtual" && input.mode !== "camera") && (kit.camera.status === "on" || kit.camera.lost);
+  const show = screen === "kit" && (kit.camera.status === "on" || kit.camera.lost);
   pip.el.hidden = !show;
   if (!show) return;
   pip.el.classList.toggle("up", !$5("#kitSim").hidden);
@@ -17229,7 +17078,7 @@ function frame(_ts, manual = false) {
   // 단계 제목 화면이 다 덮은 동안에는 그릇을 그리지 않는다(그리기가 밀려서 제목 화면이 끝날 때 멈칫하지 않게)
   const covered = screen === "kit" && practice.card && practice.card.t > 0.4;
   if (!covered && !$5("#stage").classList.contains("hidden")) bowl.draw(t);
-  if ((screen === "virtual" || screen === "done") && (settings.practice === "virtual" || settings.practice === "real")) {
+  if ((screen === "virtual" || screen === "done") && settings.practice === "virtual") {
     if (!game.lowFx) {
       slowFor = frameMs > 33 ? slowFor + dt : 0;
       if (slowFor > 2) {

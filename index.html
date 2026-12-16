@@ -3,31 +3,59 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>설거지 훈련 · 혜진원</title>
+  <title>잇다(ITDA) · 설거지 훈련</title>
+  <meta name="description" content="스스로 할 수 있는 일상이 더 많아지도록, 잇다(ITDA). 발달장애인의 자립생활을 지원하는 체험형 훈련 플랫폼">
   <style>
+    /* 앱의 첫 자립 화면(집 배경 + 반투명한 흰 판)과 연습 고르기의 카드를 그대로 쓴다 */
     @font-face { font-family: "Pretendard"; src: url("app/assets/fonts/PretendardVariable.woff2") format("woff2"); font-weight: 100 900; }
-    :root { --ink: #2b2620; --sub: #6f675c; --line: #e4ddcf; --bg: #f4efe4; --card: #fffdf8; --yellow: #ffd34d; }
+    :root { --accent: #FEE500; --accent-ink: #191919; }
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--ink); font-family: "Pretendard", system-ui, sans-serif; }
-    main { width: min(520px, 100%); display: flex; flex-direction: column; gap: 14px; }
-    h1 { margin: 0 0 4px; font-size: 30px; }
-    p { margin: 0; color: var(--sub); line-height: 1.6; }
-    a.go { display: flex; flex-direction: column; gap: 4px; padding: 22px 24px; border: 1.5px solid var(--line); border-radius: 18px; background: var(--card); color: inherit; text-decoration: none; }
-    a.go b { font-size: 22px; }
-    a.go span { color: var(--sub); font-size: 15px; }
-    a.go.main { border-color: #e8b923; background: var(--yellow); }
-    a.go.main span { color: #5a4a12; }
-    a.go:focus-visible, a.go:hover { outline: 3px solid var(--ink); outline-offset: 2px; }
-    small { color: var(--sub); line-height: 1.6; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px; background: #fff url("app/assets/illust/jarip_home.webp") 45% 50% / cover no-repeat fixed; color: #1D1D1F; font-family: "Pretendard", system-ui, sans-serif; letter-spacing: -0.025em; word-break: keep-all; }
+    /* 판 너비는 왼쪽 사람을 가리지 않는 만큼 */
+    main { display: grid; gap: 20px; width: clamp(340px, 31vw, 600px); padding: 32px 30px 34px; border-radius: 28px; background: rgba(255, 255, 255, 0.82); box-shadow: 0 14px 44px rgba(60, 40, 30, 0.2); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); text-align: center; }
+    h1, p { margin: 0; }
+    .name { font-size: clamp(22px, 1.9vw, 32px); font-weight: 800; letter-spacing: -0.03em; }
+    h1 { font-size: clamp(27px, 2.3vw, 44px); font-weight: 700; line-height: 1.3; }
+    .what { margin-top: -8px; color: #515154; font-size: clamp(12.5px, 1.05vw, 20px); font-weight: 500; }
+    nav { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 4px; }
+    a { overflow: hidden; border-radius: 22px; background: #fff; color: inherit; text-decoration: none; font-size: clamp(21px, 1.65vw, 32px); font-weight: 800; box-shadow: 0 6px 0 #D4D4DA, 0 12px 22px rgba(40, 30, 25, 0.2); transition: transform 0.18s ease, box-shadow 0.18s ease; }
+    a .pic { display: grid; place-items: center; aspect-ratio: 4 / 3; background: #FEF4CB center / cover; }
+    a .pic svg { width: 58%; }
+    a .real { background-image: url("app/assets/illust/mode_real.webp"); }
+    a b { display: block; padding: 0.6em 0; font-weight: inherit; transition: background 0.18s; }
+    a:hover, a:focus-visible { transform: scale(1.05); box-shadow: 0 6px 0 color-mix(in srgb, var(--accent) 76%, #000), 0 20px 34px rgba(40, 30, 25, 0.32); }
+    a:hover b, a:focus-visible b { background: var(--accent); color: var(--accent-ink); }
+    a:active { transform: scale(1.02); }
+    a:focus-visible { outline: 3px solid #1D1D1F; outline-offset: 3px; }
+    @media (prefers-reduced-motion: reduce) { a, a b { transition: none; } }
   </style>
 </head>
 <body>
   <main>
-    <h1>설거지 훈련</h1>
-    <p>혜진원 자립 준비를 위한 설거지 연습 프로그램이에요.</p>
-    <a class="go main" href="app/index.html"><b>연습하기</b><span>학습자 노트북에서 열어요</span></a>
-    <a class="go" href="app/teacher.html"><b>선생님 화면</b><span>학습자 명단을 정하고, 연습을 지켜봐요</span></a>
-    <small>처음 열면 로그인 화면이 나와요. 받은 이메일과 비밀번호로 로그인해 주세요.</small>
+    <p class="name">잇다(ITDA)</p>
+    <h1>스스로 할 수 있는 일상이<br>더 많아지도록</h1>
+    <p class="what">발달장애인의 자립생활을 지원하는 체험형 훈련 플랫폼</p>
+    <nav>
+      <a href="app/teacher.html"><span class="pic">
+        <svg viewBox="0 0 132 98" fill="none" stroke="#4A4A4E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="20" y="6" width="92" height="64" rx="8" fill="#fff"/>
+          <path d="M8 88h116l-10-14H18z" fill="#C9CCD1"/>
+          <path d="M31 33h34c0 12-7 20-17 20s-17-8-17-20z" fill="#DDEEF6" stroke-width="3.4"/>
+          <path d="M77 54V44M89 54V35M101 54V24" stroke="#F2B705" stroke-width="7"/>
+        </svg></span><b>선생님 화면</b></a>
+      <a href="app/index.html"><span class="pic real"></span><b>연습하기</b></a>
+    </nav>
   </main>
+  <script>
+    // 설정에서 고른 색(기본 노랑)
+    try {
+      const t = JSON.parse(localStorage.getItem("itda.theme") || "null"), ok = (v) => /^#[0-9a-f]{6}$/i.test(v || "");
+      if (t && ok(t.accent) && ok(t.ink)) {
+        document.documentElement.style.setProperty("--accent", t.accent);
+        document.documentElement.style.setProperty("--accent-ink", t.ink);
+      }
+    } catch {
+    }
+  </script>
 </body>
 </html>

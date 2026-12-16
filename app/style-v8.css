@@ -185,3 +185,77 @@
 .rc-bars li.win { color: #1D1D1F; }
 .rc-bars li.win b { background: #34C759; }
 .rc-bars li.win[data-k="food"] b, .rc-bars li.win[data-k="bubble"] b { background: #FF9500; }
+
+/* ---------- v9(12-16): 실전 연습 — 위 선생님 말 · 왼쪽 카메라 · 오른쪽 그림. 색은 모두 설정의 강조색을 따른다 ---------- */
+#real { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 20px; background: var(--bg); }
+#real[hidden] { display: none; }
+#real .real-top { flex-wrap: nowrap; gap: 10px; min-height: 48px; }
+#real .real-stages { margin-left: auto; padding: 5px; box-shadow: none; }
+#real .real-stages li { padding: 6px 14px; font-size: 17px; font-weight: 700; zoom: var(--text-scale, 1); }
+#real .real-stages li.now, .stages li.now { background: var(--accent); color: var(--accent-ink); }
+#real .real-teacher { display: flex; align-items: center; gap: 16px; width: 100%; max-width: none; margin: 0; }
+#real .real-teacher .avatar { width: 88px; height: 88px; }
+#real .real-teacher .bubble { flex: 1; margin: 0; padding: 16px 28px; border-radius: 24px; background: #fff; box-shadow: none; }
+#real .real-teacher .bubble::after { left: -11px; top: calc(50% - 8px); border: 8px solid transparent; border-left: 0; border-right: 11px solid #fff; }
+#real .real-teacher .bubble p { font-size: clamp(28px, 2.9vw, 46px); line-height: 1.3; }
+#real .real-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 14px; }
+#real[data-use="cam"] .real-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+#real:not([data-use="cam"]) .real-cam-view { display: none; }
+#real .real-cam-view, #real .real-step { position: relative; min-width: 0; min-height: 0; overflow: hidden; border-radius: 24px; }
+#real .real-cam-view { background: #E4E4EA; }
+#real .real-cam-view video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform: none; }
+#real[data-mirror="1"] .real-cam-view video, .rc-view[data-mirror="1"] video { transform: scaleX(-1); }
+#real .real-step { display: grid; place-items: center; background: #F7F3EA; }
+#real .real-pic { position: absolute; inset: 0; border-radius: 0; background: none; }
+#real .rp-svg { padding: 10px; box-sizing: border-box; background: none; }
+#real .real-caption { display: none; margin: 0; padding: 20px; font-size: clamp(38px, 4.5vw, 72px); font-weight: 800; }
+#real[data-guide="voice"] .real-pic { display: none; }
+#real[data-guide="voice"] .real-caption { display: block; }
+#real .real-no { position: absolute; right: 14px; top: 14px; display: flex; gap: 8px; padding: 5px 16px; border-radius: 999px; background: #fff; color: var(--ink); font-size: 18px; font-weight: 700; }
+#real .real-no [hidden] { display: none; }
+#real .cam-off { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #fff; color: var(--ink); text-align: center; }
+#real .cam-off .ic { width: 52px; height: 52px; color: var(--ink-soft); }
+#real .cam-off p { margin: 0; padding: 0 20px; font-size: 22px; font-weight: 700; word-break: keep-all; }
+#real[data-cam="on"] .cam-off { display: none; }
+#real .chk-box { border-color: #fff; border-radius: 22px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.34); }
+#real:is([data-check-state="busy"], [data-check-state="clean"]) .chk-box { border-color: var(--accent); }
+/* 카메라 아래쪽 알약: 채워지는 만큼 한 것 */
+#real .rh-det { left: 50%; bottom: 16px; display: block; width: auto; min-width: 240px; max-width: 92%; padding: 10px 28px; overflow: hidden; border-radius: 999px; background: #fff; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22); text-align: center; }
+#real .rh-det[hidden] { display: none; }
+#real .rh-det b { position: absolute; inset: 0 auto 0 0; height: 100%; border-radius: 0; background: var(--accent); transition: width 0.15s linear; }
+#real .rh-det span { position: relative; color: var(--ink); font-size: 23px; font-weight: 800; white-space: nowrap; zoom: var(--text-scale, 1); }
+/* 버튼은 모두 알약 */
+#real .real-actions { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 14px; }
+#real .act { min-height: 76px; padding: 10px 18px; border: 0; border-radius: 999px; background: #fff; color: var(--ink); font-size: clamp(22px, 2.1vw, 32px); font-weight: 800; white-space: nowrap; box-shadow: 0 5px 0 #D4D4DA; margin-bottom: 5px; }
+#real .act.done { background: var(--accent); color: var(--accent-ink); box-shadow: 0 5px 0 color-mix(in srgb, var(--accent) 76%, #000); }
+#real .act.hint .ic { color: inherit; }
+#real .act.hint.sent { background: var(--ok); color: #fff; box-shadow: 0 5px 0 color-mix(in srgb, var(--ok) 76%, #000); }
+#real .act:active { transform: translateY(4px); box-shadow: 0 1px 0 #D4D4DA; }
+#real .act.done:active { box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 76%, #000); }
+#real .act > span { zoom: var(--text-scale, 1); }
+@media (max-height: 760px) {
+  #real { gap: 10px; padding: 12px 16px 12px; }
+  #real .real-teacher .avatar { width: 64px; height: 64px; }
+  #real .real-teacher .bubble { padding: 10px 24px; }
+  #real .real-teacher .bubble p { font-size: clamp(24px, 2.6vw, 34px); }
+  #real .act { min-height: 60px; }
+}
+@media (max-width: 820px) {
+  #real .real-top { flex-wrap: wrap; }
+  #real .real-stages { width: 100%; margin: 0; justify-content: space-between; overflow: hidden; }
+  #real[data-use="cam"] .real-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  #real .real-actions { gap: 8px; }
+  #real .act { min-height: 62px; padding: 8px 6px; font-size: 18px; gap: 6px; }
+}
+@media (max-width: 600px) {
+  #real .real-stages li { padding: 5px 4px; font-size: 12px; }
+  #real .real-stages li.done::before { content: none; }
+}
+/* 카메라 준비 화면: 키트 연결 화면과 같은 모양 */
+#realConnect .k-col > h1 { text-align: center; }
+.rc-view { height: min(300px, 34vh); overflow: hidden; border-radius: 18px; background: #E4E4EA; }
+.rc-view[hidden] { display: none; }
+.rc-view video { display: block; width: 100%; height: 100%; object-fit: contain; }
+#realConnect :is(.k-btn, .primary)[hidden] { display: none; }
+#realConnect #rcNone { min-height: 60px; border: 0; background: #fff; color: var(--ink); font-size: 23px; box-shadow: 0 5px 0 #D4D4DA; margin-bottom: 5px; }
+#realConnect #rcNone:active { transform: translateY(4px); box-shadow: 0 1px 0 #D4D4DA; }

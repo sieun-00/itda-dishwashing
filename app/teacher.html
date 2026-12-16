@@ -3,224 +3,167 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>선생님 화면 · 같이 해요, 설거지</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <title>선생님 화면 · 잇다(ITDA)</title>
   <link rel="stylesheet" href="teacher.css">
 </head>
 <body>
-  <!-- v8(12-15): 선생님 화면 새 구성 — 학습자별 탭 · [지금 연습 | 기록 보기] · 스크롤 없이 한 화면(기록 칸만 스크롤) -->
+  <!-- v9(12-16): 왼쪽 절반은 학습자 화면 · 카메라, 오른쪽 절반은 탭(돕기 · 이번 연습 · 변화 · 지난 기록 · 메모), 단계는 맨 위 한 줄 -->
   <header class="top">
-    <h1>선생님 화면</h1>
     <nav class="tabs" id="tabs" aria-label="학습자"></nav>
-    <div class="seg" id="viewSeg" role="group" aria-label="보기" hidden>
-      <button type="button" data-view="live" aria-pressed="true">지금 연습</button>
-      <button type="button" data-view="rec" aria-pressed="false">기록 보기</button>
-    </div>
     <div class="chips">
-      <!-- v8 클라우드: 로그인해서 연 경우 -->
-      <button type="button" class="btn small cloud-only" id="peopleBtn" hidden>학습자 명단</button>
-      <button type="button" class="btn small cloud-only" id="logoutBtn" hidden>로그아웃</button>
       <span class="chip" id="conn" data-state="off">연결 전</span>
       <span class="chip" id="camChip" data-state="off" hidden></span>
+      <button type="button" class="btn quiet cloud-only" id="peopleBtn" hidden>학습자 명단</button>
+      <button type="button" class="btn quiet cloud-only" id="logoutBtn" hidden>로그아웃</button>
     </div>
   </header>
 
   <section class="card connect" id="connect">
     <h2>학습자 노트북과 연결하기</h2>
-    <p>학습자 화면의 설정 화면(또는 실행 창)에 나온 <b>연결 번호 4자리</b>를 넣어 주세요.</p>
+    <p>학습자 화면에 나온 <b>연결 번호 4자리</b>를 넣어 주세요.</p>
     <form id="connectForm">
       <input id="codeInput" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="0000" aria-label="연결 번호">
-      <button type="submit" class="btn dark">연결</button>
+      <button type="submit" class="btn main">연결</button>
     </form>
     <p class="msg" id="connectMsg" role="status"></p>
   </section>
 
-  <!-- ===== 지금 연습 ===== -->
+  <ol class="stages" id="stages" aria-label="단계" hidden></ol>
+
   <main class="live" id="live" hidden>
-    <div class="col left">
+    <div class="left">
       <figure class="view screen" id="screenView">
         <figcaption>학습자 화면</figcaption>
         <img id="screenImg" alt="학습자 화면" hidden>
-        <p class="empty" id="screenEmpty">학습자 화면을 기다리는 중</p>
+        <p class="empty" id="screenEmpty"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="10" width="30" height="21" rx="3"/><path d="M4 37h40l-3-6H7z"/></svg><span>학습자 화면을 기다려요</span></p>
         <p class="say-line" id="sayLine" hidden></p>
-        <button type="button" class="zoom" data-zoom="screenView" aria-label="학습자 화면 크게 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+        <button type="button" class="zoom" data-zoom="screenView" aria-label="학습자 화면 크게 보기"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
       </figure>
       <figure class="view camera" id="cameraView">
-        <figcaption id="camCap">학습자 카메라</figcaption>
+        <figcaption id="camCap">카메라</figcaption>
         <img id="cameraImg" alt="학습자 카메라" hidden>
-        <p class="empty" id="cameraEmpty">카메라가 꺼져 있어요</p>
+        <p class="empty" id="cameraEmpty"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="14" width="27" height="21" rx="4"/><path d="M32 22l11-6v17l-11-6z"/></svg><span>카메라가 꺼져 있어요</span></p>
         <span class="cam-state" id="camState" hidden></span>
-        <button type="button" class="zoom" data-zoom="cameraView" aria-label="카메라 크게 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+        <button type="button" class="zoom" data-zoom="cameraView" aria-label="카메라 크게 보기"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
       </figure>
-      <section class="card now" aria-label="지금">
-        <div class="now-head">
-          <span class="ava" id="nowAva" data-c="-1">?</span>
-          <div class="now-text">
-            <b><span id="stepLabel">학습자가 시작하기를 기다리고 있어요</span> <span class="time" id="elapsed"></span></b>
-            <span class="sub" id="nowSub"></span>
-          </div>
-          <button type="button" class="btn small" id="switchBtn">학습자 바꾸기</button>
-        </div>
-        <div class="counts">
-          <span>도와줘요 <b id="nHint">0</b></span>
-          <span class="call">선생님 호출 <b id="nHelp">0</b></span>
-          <span>건너뜀 <b id="nSkip">0</b></span>
-        </div>
-        <div class="switch" id="switchBox" hidden>
-          <span>누가 연습해요? 고르면 학습자 노트북에 바로 바뀌어요(연습 중이 아닐 때만).</span>
-          <div class="switch-list" id="switchList"></div>
-        </div>
-      </section>
     </div>
 
-    <div class="col right">
-      <section class="card stages-card" aria-label="단계">
-        <ol class="stages" id="stages"></ol>
-        <div class="bar"><i id="progress"></i></div>
-        <p class="confirm-info" id="confirmInfo" hidden></p>
+    <div class="right">
+      <section class="help-bar" id="helpBar" role="alert" hidden>
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+        <div><b id="alert"></b><span id="alertSub"></span></div>
+        <button type="button" class="btn go" id="goBtn">지금 갈게요</button>
       </section>
 
-      <section class="card help" id="helpCard" aria-label="원격으로 돕기">
-        <div class="help-head">
-          <h2>원격으로 돕기</h2>
-          <span class="alert" id="alert" role="alert" hidden></span>
+      <section class="now" aria-label="지금">
+        <span class="ava" id="nowAva" data-c="-1">?</span>
+        <div class="now-text"><b id="stepLabel">기다리는 중</b><span class="sub" id="nowSub"></span></div>
+        <span class="time" id="elapsed"></span>
+        <button type="button" class="btn quiet" id="switchBtn">바꾸기</button>
+        <div class="switch" id="switchBox" hidden><div class="switch-list" id="switchList"></div></div>
+      </section>
+
+      <div class="panel-tabs" id="panelTabs" role="tablist" aria-label="오른쪽 칸">
+        <button type="button" role="tab" data-panel="help"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>돕기</button>
+        <button type="button" role="tab" data-panel="log"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>이번 연습</button>
+        <button type="button" role="tab" data-panel="trend"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M8 15l4-5 3 3 5-7"/></svg>변화</button>
+        <button type="button" role="tab" data-panel="runs"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v15H5zM5 10h14M9 3v4M15 3v4"/></svg>지난 기록</button>
+        <button type="button" role="tab" data-panel="memo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/></svg>메모</button>
+      </div>
+
+      <section class="panel help" data-panel-box="help" id="helpCard" aria-label="돕기">
+        <div class="counts">
+          <span><i class="th" data-th="hand"></i>도와줘요<b id="nHint">0</b></span>
+          <span><i class="th" data-th="bell"></i>선생님 호출<b id="nHelp">0</b></span>
+          <span><i class="th" data-th="skip"></i>건너뜀<b id="nSkip">0</b></span>
         </div>
-        <div class="row">
-          <button type="button" class="btn yellow" id="skipBtn">이 단계 건너뛰기</button>
-          <button type="button" class="btn go" id="goBtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>지금 갈게요</button>
-          <button type="button" class="btn" id="confirmBtn" hidden>'다 했어요' 대신 다음으로</button>
-        </div>
-        <span class="label">자주 쓰는 문구 · 누르면 학습자 화면의 선생님이 말해요</span>
+        <h2>말 보내기</h2>
         <div class="phrases" id="phrases"></div>
         <form class="say-form" id="sayForm">
-          <input id="sayInput" maxlength="80" placeholder="직접 쓰기 (예: 거품을 더 헹궈요)" aria-label="학습자 화면에 전할 말">
-          <button type="submit" class="btn outline">보내기</button>
-          <button type="button" class="btn soft" id="savePhrase"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>자주 쓰는 문구로 저장</button>
+          <input id="sayInput" maxlength="80" placeholder="직접 쓰기" aria-label="학습자 화면에 전할 말">
+          <button type="button" class="btn icon" id="savePhrase" title="자주 쓰는 말로 저장" aria-label="자주 쓰는 말로 저장"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+          <button type="submit" class="btn line">보내기</button>
         </form>
-        <p class="msg" id="cmdMsg" role="status"></p>
+        <div class="acts">
+          <p class="confirm-info" id="confirmInfo" hidden></p>
+          <button type="button" class="btn line" id="confirmBtn" hidden>'다 했어요' 대신 다음으로</button>
+          <button type="button" class="btn main" id="skipBtn">이 단계 건너뛰기<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l9 7-9 7zM18 5v14"/></svg></button>
+        </div>
       </section>
 
-      <section class="card log" aria-label="기록">
-        <div class="log-head">
-          <h2>기록</h2>
-          <div class="seg lg-seg" id="logSeg" role="group" aria-label="기록 보는 방법">
+      <section class="panel log" data-panel-box="log" aria-label="이번 연습" hidden>
+        <div class="panel-head">
+          <div class="lg-sum" id="logSum"></div>
+          <div class="seg" id="logSeg" role="group" aria-label="기록 보는 방법">
             <button type="button" data-lv="steps" aria-pressed="true">단계별</button>
             <button type="button" data-lv="time" aria-pressed="false">시간 순</button>
           </div>
-          <label id="showSayLbl" hidden><input type="checkbox" id="showSay"> 안내 말도</label>
         </div>
-        <!-- v8(12-16): 이번 연습 한 줄 요약(시간 · 단계 · 도움) -->
-        <div class="lg-sum" id="logSum"></div>
-        <div class="lg-body">
-          <table class="lg-steps" id="logSteps">
-            <thead><tr><th>단계</th><th class="num">걸린 시간</th><th>도움 · 넘어간 방법</th></tr></thead>
-            <tbody id="logStepsBody"></tbody>
-          </table>
+        <label id="showSayLbl" hidden><input type="checkbox" id="showSay"> 안내 말도 보기</label>
+        <div class="scroll">
+          <table class="lg-steps" id="logSteps"><thead hidden><tr><th>단계</th><th>걸린 시간</th><th>도움</th></tr></thead><tbody id="logStepsBody"></tbody></table>
           <ol class="events" id="events" hidden></ol>
         </div>
-        <!-- v8(12-16): 이 화면을 연 뒤에 한 연습들 — 끝까지 했는지 · 어디서 멈췄는지 -->
-        <div class="lg-runs" id="logRuns" hidden>
-          <h3>지난 연습</h3>
-          <table><thead><tr><th>시작</th><th>누가</th><th>연습</th><th>결과</th><th class="num">시간</th><th class="num">도와줘요</th></tr></thead><tbody id="logRunsBody"></tbody></table>
+        <div hidden><div id="logRuns"><table><tbody id="logRunsBody"></tbody></table></div></div>
+      </section>
+
+      <section class="panel trend" data-panel-box="trend" aria-label="변화" hidden>
+        <div class="panel-head"><span class="sub" id="recSince"></span><select id="cmpSel" aria-label="견줄 연습"></select></div>
+        <div class="tiles" id="cmpTable"></div>
+        <div class="trend-box" id="trendBox"></div>
+      </section>
+
+      <section class="panel runs" data-panel-box="runs" aria-label="지난 기록" hidden>
+        <div class="panel-head"><div class="chips-row" id="kindFilter" role="radiogroup" aria-label="연습 종류"></div></div>
+        <div class="run-tools" id="runTools" hidden>
+          <b id="selCount"></b>
+          <select id="selMove" aria-label="다른 학습자로 옮기기"></select>
+          <button type="button" class="btn small" id="selMoveBtn">옮기기</button>
+          <button type="button" class="btn small danger" id="selDel">지우기</button>
+          <button type="button" class="btn small quiet" id="selClear">취소</button>
+        </div>
+        <p class="msg" id="runMsg" role="status"></p>
+        <div class="scroll">
+          <table class="runs-table">
+            <thead><tr><th class="sel"><input type="checkbox" id="selAll" aria-label="보이는 회차 모두 고르기"></th><th>날짜</th><th>연습</th><th>단계</th><th>결과</th><th>시간</th><th>스스로</th><th>도와줘요</th><th>호출</th></tr></thead>
+            <tbody id="runsBody"></tbody>
+          </table>
         </div>
       </section>
-    </div>
-    <div class="veil" id="veil" hidden></div>
-  </main>
 
-  <!-- ===== 기록 보기 ===== -->
-  <main class="records" id="records" hidden>
-    <section class="live-strip" id="liveStrip" hidden>
-      <span class="dot-live"></span><b id="liveStripWho"></b>
-      <span class="sub" id="liveStripWhat"></span>
-      <button type="button" class="btn small" id="toLive">지금 연습 화면으로</button>
-    </section>
-    <div class="rec-grid">
-      <div class="col left">
-        <section class="card person">
-          <div class="person-head">
-            <span class="ava big" id="recAva" data-c="-1"></span>
-            <div>
-              <h2 id="recName"></h2>
-              <span class="sub" id="recSince"></span>
-            </div>
-          </div>
-          <div class="memo-head">
-            <h3>메모</h3>
-            <span class="sub">직접 적는 메모예요. 연습 기록과 따로 남아요</span>
-          </div>
-          <form class="memo-form" id="memoForm">
-            <textarea id="memoInput" rows="2" maxlength="300" placeholder="중요한 내용을 적어요 (예: 수세미를 쥘 때 힘이 약해요)" aria-label="새 메모"></textarea>
-            <button type="submit" class="btn dark">메모 저장</button>
-          </form>
-          <p class="msg" id="memoMsg" role="status"></p>
+      <section class="panel person" data-panel-box="memo" aria-label="메모" hidden>
+        <span hidden><span id="recAva"></span><span id="recName"></span></span>
+        <form class="memo-form" id="memoForm">
+          <textarea id="memoInput" rows="2" maxlength="300" placeholder="기억할 내용을 적어요" aria-label="새 메모"></textarea>
+          <button type="submit" class="btn main">저장</button>
+        </form>
+        <p class="msg" id="memoMsg" role="status"></p>
+        <div class="scroll">
           <ul class="memos" id="memos"></ul>
           <button type="button" class="link" id="archToggle" hidden></button>
           <ul class="memos arch" id="archMemos" hidden></ul>
-        </section>
-        <section class="card compare">
-          <div class="kind-row">
-            <span class="label">연습 종류</span>
-            <div class="chips-row" id="kindFilter" role="radiogroup" aria-label="연습 종류"></div>
-          </div>
-          <div class="cmp-row">
-            <label for="cmpSel" class="label">견주기</label>
-            <select id="cmpSel"></select>
-            <span class="sub">같은 연습끼리만 견줘요</span>
-          </div>
-          <table class="cmp" id="cmpTable"></table>
-        </section>
-      </div>
-      <div class="col right">
-        <section class="card trend">
-          <div class="trend-head">
-            <button type="button" class="fold" id="trendFold" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span id="trendTitle">회차별 변화</span></button>
-            <span class="legend" id="trendLegend"><span><i class="ln"></i>걸린 시간 (왼쪽 눈금)</span><span><i class="br"></i>도와줘요 횟수 (오른쪽 눈금)</span></span>
-            <span class="sub" id="trendClosed" hidden></span>
-          </div>
-          <div class="trend-box" id="trendBox"></div>
-        </section>
-        <section class="card runs">
-          <div class="runs-head">
-            <h2>모든 회차</h2>
-            <span class="sub">최근이 위 · 누르면 그 회차의 기록이 펼쳐져요 · 왼쪽 칸을 골라 지우거나 옮겨요</span>
-          </div>
-          <!-- v8(12-16 3차): 고른 회차 고치기(지우기 · 다른 학습자로 옮기기) -->
-          <div class="run-tools" id="runTools" hidden>
-            <b id="selCount"></b>
-            <button type="button" class="btn small danger" id="selDel">지우기</button>
-            <select id="selMove" aria-label="다른 학습자로 옮기기"></select>
-            <button type="button" class="btn small" id="selMoveBtn">옮기기</button>
-            <button type="button" class="btn small" id="selClear">고르기 풀기</button>
-          </div>
-          <p class="msg" id="runMsg" role="status"></p>
-          <div class="runs-scroll">
-            <table class="runs-table">
-              <thead><tr><th class="sel"><input type="checkbox" id="selAll" aria-label="보이는 회차 모두 고르기"></th><th>날짜</th><th>연습</th><th>단계</th><th>결과</th><th>걸린 시간</th><th>스스로</th><th>도와줘요</th><th>호출</th></tr></thead>
-              <tbody id="runsBody"></tbody>
-            </table>
-          </div>
-        </section>
-      </div>
+        </div>
+      </section>
     </div>
   </main>
+  <div class="veil" id="veil" hidden></div>
+  <p class="msg toast" id="cmdMsg" role="status"></p>
 
-  <!-- v8 클라우드: 학습자 명단(선생님이 만들고, 학습자는 시작할 때 고른다) -->
   <div class="dlg" id="peopleDlg" hidden role="dialog" aria-modal="true" aria-labelledby="pdTitle">
     <section class="card dlg-card">
       <div class="dlg-head"><h2 id="pdTitle">학습자 명단</h2><button type="button" class="btn small" data-close>닫기</button></div>
-      <p class="sub">여기서 만든 이름이 학습자 노트북의 '누가 연습해요?'에 나와요. 동그라미를 누르면 색이, '오른손잡이'를 누르면 손잡이가 바뀌어요(수세미를 드는 손과 안내 말이 바뀌어요). 실명 대신 이름만 · 별명을 써 주세요.</p>
+      <p class="sub">실명 대신 별명을 써 주세요. 동그라미를 누르면 색이 바뀌어요.</p>
       <p class="msg error" id="pdHandNote" hidden>서버에 손잡이 칸이 아직 없어요. Supabase SQL Editor에서 supabase/setup.sql을 한 번 더 실행해 주세요.</p>
       <ul class="pd-list" id="pdList"></ul>
       <form class="pd-add" id="pdAdd" autocomplete="off">
         <input name="name" maxlength="12" placeholder="새 학습자 이름" aria-label="새 학습자 이름">
-        <button type="submit" class="btn dark">추가</button>
+        <button type="submit" class="btn main">추가</button>
       </form>
       <p class="msg" id="pdMsg" role="status"></p>
+      <p class="foot" id="foot">화면과 카메라 그림은 저장하지 않아요.</p>
     </section>
   </div>
 
-  <p class="foot" id="foot">학습자 노트북과 같은 네트워크에서 연결돼요. 화면과 카메라 그림은 저장하지 않아요. 기록은 학습자 노트북에 학습자별로 남아요.</p>
   <script src="vendor/supabase/supabase.js"></script>
   <script src="js/cloud-config.js"></script>
   <script src="js/cloud.js"></script>

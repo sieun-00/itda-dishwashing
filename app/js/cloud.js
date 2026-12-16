@@ -224,18 +224,29 @@
     del(AUTH_KEY);
     location.reload();
   }
+  // 설정에서 고른 색(기본 노랑). 학습자 앱과 선생님 화면이 itda.theme에 적어 둔다
+  const themeNow = () => {
+    let t = null;
+    try {
+      t = JSON.parse(get("itda.theme"));
+    } catch {
+    }
+    const hex = (v, d) => /^#[0-9a-f]{6}$/i.test(v || "") ? v : d;
+    return { accent: hex(t?.accent, "#FEE500"), ink: hex(t?.ink, "#191919") };
+  };
   function showGate() {
+    const th = themeNow();
     const css = document.createElement("style");
     css.textContent = `
 @font-face { font-family: "ItdaGate"; src: url("assets/fonts/PretendardVariable.woff2") format("woff2"); font-weight: 100 900; }
-#itdaGate { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 24px; background: #f4efe4; color: #2b2620; font-family: "ItdaGate", "Pretendard", system-ui, sans-serif; }
-#itdaGate form { width: min(400px, 100%); display: flex; flex-direction: column; gap: 12px; padding: 28px 26px; border: 1.5px solid #e4ddcf; border-radius: 20px; background: #fffdf8; }
+#itdaGate { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 24px; background: #F5F5F7; color: #1D1D1F; font-family: "ItdaGate", "Pretendard", system-ui, sans-serif; }
+#itdaGate form { width: min(400px, 100%); display: flex; flex-direction: column; gap: 12px; padding: 28px 26px; border: 1.5px solid #E3E3E8; border-radius: 20px; background: #FFFFFF; }
 #itdaGate h1 { margin: 0; font-size: 26px; }
-#itdaGate p { margin: 0; color: #6f675c; font-size: 15px; line-height: 1.6; }
+#itdaGate p { margin: 0; color: #6E6E73; font-size: 15px; line-height: 1.6; }
 #itdaGate label { display: flex; flex-direction: column; gap: 6px; font-size: 15px; font-weight: 700; }
-#itdaGate input { min-height: 50px; padding: 0 14px; border: 1.5px solid #e4ddcf; border-radius: 12px; background: #fff; font: inherit; font-size: 17px; font-weight: 500; }
-#itdaGate input:focus { outline: 3px solid #2b2620; outline-offset: 1px; }
-#itdaGate button { min-height: 54px; margin-top: 4px; border: 0; border-radius: 14px; background: #2b2620; color: #fff; font: inherit; font-size: 18px; font-weight: 800; cursor: pointer; }
+#itdaGate input { min-height: 50px; padding: 0 14px; border: 1.5px solid #E3E3E8; border-radius: 12px; background: #fff; font: inherit; font-size: 17px; font-weight: 500; }
+#itdaGate input:focus { outline: 3px solid #1D1D1F; outline-offset: 1px; }
+#itdaGate button { min-height: 54px; margin-top: 4px; border: 0; border-radius: 999px; background: ${th.accent}; color: ${th.ink}; font: inherit; font-size: 18px; font-weight: 800; cursor: pointer; }
 #itdaGate button:disabled { opacity: 0.6; cursor: default; }
 #itdaGate .msg { min-height: 1.6em; color: #b3261e; font-size: 15px; }
 html.itda-locked body > *:not(#itdaGate) { visibility: hidden !important; }`;
@@ -244,8 +255,8 @@ html.itda-locked body > *:not(#itdaGate) { visibility: hidden !important; }`;
     const box = document.createElement("div");
     box.id = "itdaGate";
     box.innerHTML = `<form autocomplete="on">
-  <h1>설거지 훈련</h1>
-  <p>로그인해 주세요. 한 번 로그인하면 이 브라우저에서는 계속 유지돼요.</p>
+  <h1>잇다(ITDA)</h1>
+  <p>한 번 로그인하면 계속 유지돼요.</p>
   <label>이메일<input name="email" type="email" autocomplete="username" required></label>
   <label>비밀번호<input name="password" type="password" autocomplete="current-password" required></label>
   <button type="submit">로그인</button>

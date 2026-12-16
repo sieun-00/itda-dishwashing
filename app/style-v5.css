@@ -203,10 +203,10 @@ html, body { background: var(--bg); color: var(--ink); }
   --line: #E0E0E0;
   --tub: #E8E8ED;
   --tub-deep: #DCDCE2;
-  --accent: #0071E3;
-  --accent-ink: #FFFFFF;
+  --accent: #FEE500;
+  --accent-ink: #191919;
   --ok: #248A3D;
-  --hint: #EAF3FE;
+  --hint: #FFF9D1;
   --warn: #B25000;
   --warn-bg: #FFF1E0;
 }
@@ -279,8 +279,9 @@ html, body { background: var(--bg); color: var(--ink); }
 /* 연습 버튼 모양 4가지 */
 .k-option .k-opt-pic, .k-option .k-opt-chev { display: none; }
 .k-option .k-opt-text { flex: 1; min-width: 0; }
-.k-opt-pic.kit { background: url("assets/kit/hero.jpg") 46% 50% / cover no-repeat; }
-.k-opt-pic.sink { background: url("assets/background.jpg") 55% 60% / cover no-repeat; }
+.k-opt-pic.pic-screen { background: url("assets/illust/mode_screen.webp") center / cover no-repeat; }
+.k-opt-pic.pic-kit { background: url("assets/illust/mode_kit.webp") center / cover no-repeat; }
+.k-opt-pic.pic-real { background: url("assets/illust/mode_real.webp") center / cover no-repeat; }
 [data-look="b"] .k-option, [data-look="d"] .k-option { color: var(--ink); }
 [data-look="b"] .k-option small, [data-look="d"] .k-option small, [data-look="c"] .k-option:not(.main) small, [data-look="a"] .k-option:not(.main) small { color: var(--ink-soft); }
 [data-look="b"] .k-option .k-opt-chev, [data-look="d"] .k-option .k-opt-chev { display: block; flex: none; width: 26px; height: 26px; color: #86868B; }
@@ -288,7 +289,9 @@ html, body { background: var(--bg); color: var(--ink); }
 [data-look="b"] .k-option { gap: 14px; min-height: 104px; padding: 10px 14px 10px 10px; background: #fff; }
 [data-look="b"] .k-option.main { border: 2px solid var(--accent); background: #fff; color: var(--ink); }
 [data-look="b"] .k-option > .ic:not(.k-opt-chev) { display: none; }
-[data-look="b"] .k-option .k-opt-pic { display: block; flex: none; width: 112px; height: 84px; border-radius: 12px; }
+[data-look="b"] .k-option .k-opt-pic { display: block; flex: none; width: 136px; height: 102px; border-radius: 14px; }
+@media (max-height: 820px), (max-width: 560px) { [data-look="b"] .k-option { min-height: 0; } [data-look="b"] .k-option .k-opt-pic { width: 100px; height: 75px; } }
+@media (max-height: 700px) { [data-look="b"] .k-option { padding-top: 6px; padding-bottom: 6px; } [data-look="b"] .k-option .k-opt-pic { width: 84px; height: 63px; } }
 
 [data-look="c"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 [data-look="c"] .k-option { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 16px; min-height: 196px; padding: 18px; }
@@ -328,7 +331,7 @@ html, body { background: var(--bg); color: var(--ink); }
 [data-look="b"] .k-option strong { font-size: 27px; }
 
 /* 색상: 흰 바탕의 글자·테두리는 --accent-text를 쓴다(노랑은 흰 바탕에서 안 보여서) */
-:root { --accent-text: #0071E3; }
+:root { --accent-text: #7A6100; }
 .k-btn:not(.main) { color: var(--accent-text); border-color: var(--accent-text); }
 .k-face.on, .k-font.on, .k-teachers .choice.selected, [data-look="b"] .k-option.main { border-color: var(--accent-text); }
 

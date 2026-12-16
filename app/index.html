@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>같이 해요, 자립</title>
+  <title>잇다(ITDA)</title>
   <script src="js/persist.js"></script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="style-v4.css">
@@ -95,27 +95,41 @@
     </section>
   </div>
 
-  <!-- ========== 실전 연습용: 이번 범위 밖이라 첫 화면에서 숨김(주소 끝에 ?real=1) ========== -->
-  <section id="real" class="real v8" hidden data-cam="off" data-guide="both" data-mirror="">
+  <!-- ========== 실전 연습: 위 선생님 말 · 왼쪽 카메라 · 오른쪽 그림 ========== -->
+  <section id="real" class="real" hidden data-cam="off" data-guide="both" data-use="cam">
     <header class="real-top">
       <button type="button" class="back-btn" id="realBack"><i class="ic" data-ic="back" aria-hidden="true"></i>그만하기</button>
       <span class="who-chip" hidden></span>
       <ol class="real-stages" id="realStages"></ol>
     </header>
+    <div class="teacher real-teacher" id="realTeacher" data-mood="talk">
+      <button class="avatar" type="button" title="눌러서 다시 듣기" aria-label="안내 다시 듣기"></button>
+      <div class="bubble" aria-live="polite"><p></p></div>
+    </div>
     <main class="real-main">
-      <section class="real-card real-step">
-        <div class="real-step-head">
-          <span class="step-no"><b id="realStepNo">1단계</b> / <span id="realStepTotal">11</span>단계</span>
-          <span class="step-dots" id="realDots"></span>
-          <span class="chip dish-chip" id="realDish" hidden></span>
+      <div class="real-cam-view">
+        <video id="realVideo" playsinline muted></video>
+        <canvas id="realOverlay" class="rh-overlay" aria-hidden="true"></canvas>
+        <div class="chk-box" id="realChkBox" hidden aria-hidden="true"></div>
+        <div class="rh-det" id="realDet" hidden><b></b><span></span></div>
+        <div class="cam-off">
+          <i class="ic" data-ic="camOff" aria-hidden="true"></i>
+          <p id="realCamMsg" role="status"></p>
+          <button type="button" class="k-btn" id="realCamStart">카메라 켜기</button>
         </div>
-        <div class="teacher real-teacher" id="realTeacher" data-mood="talk">
-          <button class="avatar" type="button" title="눌러서 다시 듣기" aria-label="안내 다시 듣기"></button>
-          <div class="bubble" aria-live="polite"><p></p></div>
-        </div>
+      </div>
+      <div class="real-step">
         <div class="real-pic" id="realPic" aria-hidden="true"></div>
         <p class="real-caption" id="realCaption"></p>
-      </section>
+        <span class="real-no"><b id="realStepNo"></b><span id="realDish" hidden></span></span>
+      </div>
+    </main>
+    <nav class="real-actions">
+      <button type="button" class="act done" id="realDone"><i class="ic" data-ic="thumb" aria-hidden="true"></i><span>다 했어요</span></button>
+      <button type="button" class="act" id="realRepeat"><i class="ic" data-ic="sound" aria-hidden="true"></i><span>다시 듣기</span></button>
+      <button type="button" class="act hint" id="realHint"><i class="ic" data-ic="bulb" aria-hidden="true"></i><span>도와줘요</span></button>
+    </nav>
+  </section>
       <aside class="real-card real-cam">
         <div class="real-cam-head">
           <b><i class="ic" data-ic="camera" aria-hidden="true"></i>카메라</b>
@@ -267,7 +281,7 @@
     <div class="k-col">
       <div class="k-hello">
         <span class="pic" data-pic="female"></span>
-        <p data-brand-name>같이 해요, 설거지</p>
+        <p data-brand-name>잇다 · 설거지</p>
         <button type="button" class="k-link k-settings-btn" id="settingsBtn"><i class="ic" data-ic="gear" aria-hidden="true"></i>설정</button>
       </div>
       <div class="k-who" data-no-text>
@@ -277,21 +291,21 @@
       <h1>어떻게 연습할까요?</h1>
       <div class="k-options" id="modeOptions" data-look="a">
         <button type="button" class="k-option" data-practice="virtual">
-          <span class="k-opt-pic sink" aria-hidden="true"></span>
+          <span class="k-opt-pic pic-screen" aria-hidden="true"></span>
           <i class="ic" data-ic="monitor" aria-hidden="true"></i>
-          <span class="k-opt-text"><strong>화면으로 연습하기</strong><small>키트 없이 화면 터치 혹은 마우스로 연습</small></span>
+          <span class="k-opt-text"><strong><span class="t-long">화면으로 연습하기</span><span class="t-short">화면 연습</span></strong><small>마우스나 손가락으로 화면 속 그릇을 닦아요</small></span>
           <i class="ic k-opt-chev" data-ic="chev" aria-hidden="true"></i>
         </button>
         <button type="button" class="k-option main" data-practice="kit">
-          <span class="k-opt-pic kit" aria-hidden="true"></span>
+          <span class="k-opt-pic pic-kit" aria-hidden="true"></span>
           <i class="ic" data-ic="bowl" aria-hidden="true"></i>
-          <span class="k-opt-text"><strong>키트로 연습하기</strong><small>제작한 건식키트로 연습</small></span>
+          <span class="k-opt-text"><strong><span class="t-long">키트로 연습하기</span><span class="t-short">키트 연습</span></strong><small>제작한 건식키트로 연습</small></span>
           <i class="ic k-opt-chev" data-ic="chev" aria-hidden="true"></i>
         </button>
         <button type="button" class="k-option" data-practice="real" id="realOption">
-          <span class="k-opt-pic sink" aria-hidden="true"></span>
+          <span class="k-opt-pic pic-real" aria-hidden="true"></span>
           <i class="ic" data-ic="drop" aria-hidden="true"></i>
-          <span class="k-opt-text"><strong>실전 연습하기</strong><small>카메라 활용하여 연습하기</small></span>
+          <span class="k-opt-text"><strong><span class="t-long">실전 연습하기</span><span class="t-short">실전 연습</span></strong><small>카메라 활용하여 연습하기</small></span>
           <i class="ic k-opt-chev" data-ic="chev" aria-hidden="true"></i>
         </button>
       </div>
@@ -302,22 +316,17 @@
   <!-- ========== v6 시작 이야기: 첫 화면 ========== -->
   <section id="introStart" class="k-screen hidden">
     <div class="k-col intro-gate">
-      <div class="k-hello">
-        <span class="pic" data-pic="female"></span>
-        <p data-brand-name>같이 해요, 자립</p>
-      </div>
+      <p class="intro-team" data-brand-name>잇다(ITDA)</p>
       <h1 id="introGateTitle">나의 자립 생활,<br>같이 시작해 볼까요?</h1>
-      <div class="intro-gate-pic" id="introGatePic" aria-hidden="true"></div>
       <button type="button" class="primary" id="introGo">시작하기</button>
       <p class="k-nokit"><button type="button" class="k-textbtn" id="introPass">바로 연습하기</button></p>
-      <p class="intro-gate-ver" id="introGateVer"></p>
     </div>
   </section>
 
   <!-- ========== v6 시작 이야기: 단계 화면 ========== -->
   <section id="intro" class="intro" hidden aria-label="시작 이야기">
     <header class="intro-top">
-      <span class="intro-brand"><i class="ic brand-jarip" data-ic="home" aria-hidden="true"></i><i class="ic brand-dish" data-ic="bowl" aria-hidden="true"></i><span id="introVer" data-brand-name>같이 해요, 자립</span></span>
+      <span class="intro-brand"><i class="ic brand-jarip" data-ic="home" aria-hidden="true"></i><i class="ic brand-dish" data-ic="bowl" aria-hidden="true"></i><span id="introVer" data-brand-name>잇다(ITDA)</span></span>
       <ol class="intro-dots" id="introDots" aria-hidden="true"></ol>
       <button type="button" class="intro-skip" id="introSkip">건너뛰기</button>
     </header>
@@ -620,6 +629,24 @@
   </section>
 
   <!-- ========== ② 선생님 고르기 ========== -->
+  <!-- ========== 실전 연습: 카메라 준비 ========== -->
+  <section id="realConnect" class="k-screen hidden">
+    <div class="k-col">
+      <button type="button" class="k-link" id="realConnectBack"><i class="ic" data-ic="back" aria-hidden="true"></i>뒤로</button>
+      <h1>카메라를 켜요</h1>
+      <div class="rc-view" id="rcView" hidden><video id="rcVideo" playsinline muted></video></div>
+      <ul class="k-rows">
+        <li class="k-row" id="rcRow">
+          <i class="ic k-row-ic" data-ic="camera" aria-hidden="true"></i>
+          <div class="k-row-text"><b>카메라</b><span class="k-row-state" aria-live="polite"></span></div>
+          <button type="button" class="k-btn main" id="rcCam">카메라 켜기</button>
+          <button type="button" class="k-btn quiet" id="rcNext" hidden>다른 카메라</button>
+        </li>
+      </ul>
+      <button type="button" class="primary" id="rcStart" hidden>연습 시작하기</button>
+      <button type="button" class="k-btn" id="rcNone">카메라 없이 하기</button>
+    </div>
+  </section>
   <section id="start" class="k-screen hidden">
     <div class="k-col">
       <button type="button" class="k-link" id="reselectBtn"><i class="ic" data-ic="back" aria-hidden="true"></i>뒤로</button>
@@ -627,23 +654,6 @@
       <div class="choices k-teachers" id="teacherChoices">
         <button type="button" class="choice selected" data-teacher="female"><span class="pic" data-pic="female"></span><span>여자 선생님</span></button>
         <button type="button" class="choice" data-teacher="male"><span class="pic" data-pic="male"></span><span>남자 선생님</span></button>
-      </div>
-      <!-- v8(12-16): 화면으로 연습할 때 닦는 방법(v3처럼 카메라 손 인식도) -->
-      <div class="input-pick cam-only" hidden>
-        <h2>카메라</h2>
-        <!-- v8(12-16 2차): 실전 연습 — 카메라를 어디에 두었는지(내 쪽에서 싱크대를 보면 그대로, 싱크대 쪽에서 나를 보면 거울처럼) -->
-        <div class="seg k-input-seg real-only" data-name="camView" role="group" aria-label="카메라 위치" hidden>
-          <button type="button" class="on" data-value="front"><b>내 쪽에서 싱크대를 봐요</b><small>가슴 · 어깨 높이에서 싱크대를 비춰요</small></button>
-          <button type="button" data-value="face"><b>싱크대 쪽에서 나를 봐요</b><small>노트북을 싱크대 옆에 두고 나를 비춰요</small></button>
-        </div>
-        <!-- v8(12-16): 어떤 카메라를 쓸지(노트북 카메라 · USB 카메라 · Mac에서는 가까이 있는 아이폰도) -->
-        <div class="cam-pick" id="camPick">
-          <label for="camSelect">카메라</label>
-          <select id="camSelect"><option value="">자동으로 고르기</option></select>
-          <button type="button" class="cam-find" id="camFind">카메라 찾기</button>
-        </div>
-        <p class="cam-hint" id="camHint">Mac에서는 가까이 있는 아이폰도 카메라로 고를 수 있어요.</p>
-        <p class="input-note" id="inputNote" role="status"></p>
       </div>
       <button type="button" class="primary" id="startBtn">연습 시작하기</button>
       <details class="settings k-settings">

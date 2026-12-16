@@ -548,7 +548,7 @@ var timeOfRun = (t) => {
   return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 $("#showSay").addEventListener("change", paintLog);
-var TASK_TEXT = { kit: "키트로 연습", real: "실전 연습", dish: "과정 연습", virtual: "과정 연습", intro: "시작 이야기" };
+var TASK_TEXT = { kit: "키트로 연습", real: "실전 연습", dish: "화면으로 연습", virtual: "화면으로 연습", intro: "시작 이야기" };
 var taskText = (s) => (TASK_TEXT[s.task] || "") + ((s.task === "dish" || s.task === "virtual") && s.mode === "touch" ? "(마우스)" : "");
 function render(d, quiet = false) {
   const s = d.state;
@@ -785,7 +785,7 @@ try {
   recState.trendOpen = localStorage.getItem("itda-teacher.trend") !== "0";
 } catch {
 }
-var KIND = { kit: "키트", real: "실전", virtual: "과정" };
+var KIND = { kit: "키트", real: "실전", virtual: "화면" };
 var realSteps = (r) => (r.st || []).filter((s) => !s[5]);
 var alone = (s) => !s[2] && !s[3] && !s[4];
 var soloOf = (r) => {
@@ -827,7 +827,7 @@ async function paintRecords(force = false) {
   const counts = { all: list.length };
   for (const r of list) counts[r.p] = (counts[r.p] || 0) + 1;
   if (recState.kind !== "all" && !counts[recState.kind]) recState.kind = "all";
-  $("#kindFilter").innerHTML = [["all", "전체"], ["kit", "키트"], ["real", "실전"], ["virtual", "과정"]].filter(([k]) => k === "all" || counts[k]).map(([k, l]) => `<button type="button" role="radio" data-kind="${k}" aria-checked="${recState.kind === k}">${l} ${counts[k] || 0}</button>`).join("");
+  $("#kindFilter").innerHTML = [["all", "전체"], ["virtual", "화면"], ["kit", "키트"], ["real", "실전"]].filter(([k]) => k === "all" || counts[k]).map(([k, l]) => `<button type="button" role="radio" data-kind="${k}" aria-checked="${recState.kind === k}">${l} ${counts[k] || 0}</button>`).join("");
   const shown = list.filter((r) => recState.kind === "all" || r.p === recState.kind);
   // 견주기: 끝까지 한 연습만, 같은 묶음끼리
   const groups = /* @__PURE__ */ new Map();

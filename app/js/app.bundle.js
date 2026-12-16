@@ -4842,7 +4842,7 @@ var Game = class extends Flow {
     });
     s.push(this.leverStep("waterOff", "finish", "수도 손잡이를 누른 채 아래로 내려서 물을 잠가요.", 1, "L"));
     s.push(this.spongeBackStep());
-    return this.realMode ? this.realSteps(this.camTexts(s)) : this.camTexts(s);
+    return this.realMode ? this.realSteps(this.camTexts(s)) : this.touch ? s : this.camTexts(s);
   }
   // v8(12-16): 카메라(내 손)로 할 때 하는 말 — 어느 손으로 무엇을 하는지 함께 말한다(왼손잡이면 손이 바뀐다)
   camTexts(steps) {
@@ -14304,7 +14304,7 @@ var paused = false;
 var settings = { practice: "kit", teacher: "female", dishCount: 1, speed: "normal", guide: "both", picStyle: "illust", scrubSec: 6, input: "camera", camView: "front" };
 // v7: 선생님 고르기 · 선생님용 설정(그릇 수 · 안내 속도 · 안내 방법 · 그림 종류)도 저장해서 다시 열면 그대로
 var SETUP_KEY = "setup.prefs";
-var SETUP_FIELDS = { teacher: ["female", "male"], dishCount: [1, 2, 3], speed: ["slow", "normal", "fast"], guide: ["both", "picture", "voice"], picStyle: ["illust", "photo"], input: ["camera"], camView: ["front", "face"] };
+var SETUP_FIELDS = { teacher: ["female", "male"], dishCount: [1, 2, 3], speed: ["slow", "normal", "fast"], guide: ["both", "picture", "voice"], picStyle: ["illust", "photo"], input: ["touch", "camera"], camView: ["front", "face"] };
 function saveSetup() {
   try {
     lsSet(SETUP_KEY, JSON.stringify(Object.fromEntries(Object.keys(SETUP_FIELDS).map((k) => [k, settings[k]]))));
@@ -15664,9 +15664,9 @@ function syncSetup() {
   document.querySelectorAll(".real-only").forEach((el) => el.hidden = p !== "real");
   // v8(12-16): 과정 연습 · 실전 연습은 카메라를 고른다
   document.querySelectorAll(".virtual-only").forEach((el) => el.hidden = p !== "virtual");
-  document.querySelectorAll(".cam-only").forEach((el) => el.hidden = p === "kit");
+  document.querySelectorAll(".cam-only").forEach((el) => el.hidden = p !== "real");
   paintInputNote();
-  if (p !== "kit") paintCamPick();
+  if (p === "real") paintCamPick();
 }
 document.querySelectorAll("#teacherChoices .choice").forEach((b) => b.addEventListener("click", () => {
   document.querySelectorAll("#teacherChoices .choice").forEach((x) => x.classList.toggle("selected", x === b));
@@ -15956,8 +15956,9 @@ function begin() {
   const sp = SPEED[settings.speed] || SPEED.normal;
   // v8(12-16): '카메라로 하기'를 고르면 먼저 카메라와 손 인식을 켠다(v3처럼). 못 켜면 이번에는 마우스로 한다
   // v8(12-16 2차): 마우스 · 터치 모드는 없앴다 — 과정 연습은 늘 카메라(내 손)로 한다. 카메라를 못 켜면 시작하지 않고 알려 준다
-  if (p !== "kit") settings.input = "camera";
-  if (p !== "kit" && !input.camReady && !handTried) {
+  // v8(12-16 4차): 화면으로 연습하기는 다시 마우스 · 터치로 한다. 카메라(손 인식)는 실전 연습에서만 켠다
+  settings.input = p === "real" ? "camera" : "touch";
+  if (p === "real" && !input.camReady && !handTried) {
     handTried = true;
     startHands().then((ok) => {
       if (ok) begin();
@@ -15985,7 +15986,7 @@ function begin() {
   $5("#confirm").hidden = true;
   $5("#hud").classList.remove("hidden");
   // v8(12-16): 학습자의 손잡이(선생님이 명단에서 정함)
-  const lefty = personOf(people.now)?.hand === "L";
+  const lefty = p === "real" && personOf(people.now)?.hand === "L";
   input.lefty = lefty;
   game.lefty = lefty;
   const hands = settings.input === "camera" && input.camReady;
@@ -16079,12 +16080,12 @@ $5("#camSelect").addEventListener("change", (e) => {
   paintInputNote();
 });
 navigator.mediaDevices?.addEventListener?.("devicechange", () => {
-  if (settings.practice !== "kit") paintCamPick();
+  if (settings.practice === "real") paintCamPick();
 });
 function paintInputNote() {
   const st = $5("#inputNote");
   if (!st || st.classList.contains("error")) return;
-  st.textContent = settings.practice === "real" ? "카메라가 싱크대와 두 손을 함께 볼 수 있게 놓아 주세요. 다 한 단계는 엄지 척(👍)으로 넘어가요." : input.camReady ? "카메라가 켜져 있어요. 두 손을 카메라에 보여 줘요." : "시작하면 카메라를 켜고 손 인식을 준비해요(처음 한 번 몇 초 걸려요).";
+  st.textContent = settings.practice !== "real" ? "마우스나 손가락으로 화면 속 그릇을 닦아요." : (input.camReady ? "" : "시작하면 카메라와 손 인식을 준비해요(처음 한 번 몇 초 걸려요). ") + "카메라가 싱크대와 두 손을 함께 볼 수 있게 놓아 주세요. 다 한 단계는 엄지 척(👍)으로 넘어가요.";
 }
 function goHome() {
   // 중간에 그만한 연습도 한 단계라도 했으면 남긴다
@@ -16268,7 +16269,7 @@ function openAdd(on) {
 function closePeople() {
   stopSpeech();
   show("#modeSelect");
-  $5("#modeOptions .k-option").focus();
+  $5("#modeOptions .k-option.main").focus();
 }
 $5("#whoBtn").addEventListener("click", openPeople);
 // 이름을 적다가 뒤로 가면 이름표로 돌아간다
@@ -16651,7 +16652,7 @@ function groupsOf(list) {
   for (const r of list) if (r.done) m.set(groupKey(r), [...m.get(groupKey(r)) || [], r]);
   const out = [...m].map(([key, runs]) => {
     const r = runs.at(-1), any = r.st.some((s) => s[0] === "wipeAll" || s[0] === "rinseAll");
-    const label = r.p === "kit" ? `키트 · ${r.lb}${any ? " · 순서 상관없이" : ""}${r.sim ? " · 마우스 미리 보기" : ""}` : `${r.p === "real" ? "실전" : "과정"} 연습 · 그릇 ${r.n}개`;
+    const label = r.p === "kit" ? `키트 · ${r.lb}${any ? " · 순서 상관없이" : ""}${r.sim ? " · 마우스 미리 보기" : ""}` : `${r.p === "real" ? "실전" : "화면"} 연습 · 그릇 ${r.n}개`;
     return { key, runs, label };
   }).sort((a, b) => b.runs.at(-1).t - a.runs.at(-1).t);
   // 이름이 같으면(난이도 구성을 바꾼 경우) 단계 수를 붙이고, 그래도 같으면 시작한 날을 붙인다
@@ -16854,7 +16855,7 @@ function saveLog() {
   if (!lastLog) return;
   const d = /* @__PURE__ */ new Date();
   const p = (n) => String(n).padStart(2, "0");
-  const kind = { real: "실전", kit: "키트" }[lastLog.practice] || "과정";
+  const kind = { real: "실전", kit: "키트" }[lastLog.practice] || "화면";
   const name = `설거지기록_${kind}_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.json`;
   const blob = new Blob([JSON.stringify({ ...lastLog, intro: intro.record() }, null, 2)], { type: "application/json" });
   const a = document.createElement("a");

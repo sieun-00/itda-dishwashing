@@ -16228,6 +16228,7 @@ function afterConnect() {
 }
 // v9(12-16): 키트 사용법 영상. 연결 · 방향 맞추기가 끝나고 연습을 시작하기 바로 앞에 한 번 보여 준다.
 // 파일(assets/video/kit_guide.mp4)이 없거나, 끝난 화면에서 '다시 하기'로 온 것이면 바로 연습한다
+// 12-17: 진짜 키트가 연결됐을 때만 보여 준다(키트 없이 '마우스로 해 보기'로 들어오면 바로 연습)
 var guideStop = null, guideBack = null, guideDone = false;
 function closeKitGuide() {
   guideStop?.();
@@ -16235,7 +16236,7 @@ function closeKitGuide() {
 }
 async function openKitGuide(back) {
   const from = screen;
-  if (guideDone || !await videoExists(KIT_VIDEO.src)) return void (screen === from && startKitPractice());
+  if (guideDone || !kit.ready || kit.simulated || !await videoExists(KIT_VIDEO.src)) return void (screen === from && startKitPractice());
   if (screen !== from) return;
   closeKitGuide();
   stopSpeech();

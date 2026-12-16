@@ -2462,6 +2462,22 @@ var TTS = { recent: [] };
 // 그래서 끊은 때를 적어 두었다가 조금 띄우고, 소리가 시작되지 않으면 다시 말한다(speakBrowser)
 var speechRun = 0, speechCutAt = -1e4;
 var SPEECH_GAP = 150;
+// v8(12-16 5차): 말이 끝난 뒤에 하기 — 화면이 저절로 넘어가거나 저절로 말할 때 앞의 말이 잘리지 않게 한다.
+// 누르기처럼 학습자가 한 일에 바로 답하는 말은 그대로 앞 말을 끊는다(빠르게 반응하도록)
+TTS.list = [];
+function speechBusy() {
+  return TTS.list.some((t) => t.talking) || "speechSynthesis" in window && (speechSynthesis.speaking || speechSynthesis.pending);
+}
+// still: 기다리는 동안 화면이 바뀌었으면 하지 않는다. max: 말이 안 끝나도 이만큼 지나면 한다
+function whenQuiet(fn, max = 6e3, still = () => true) {
+  const t0 = performance.now();
+  const tick = () => {
+    if (!still()) return;
+    if (speechBusy() && performance.now() - t0 < max) return void setTimeout(tick, 120);
+    fn();
+  };
+  tick();
+}
 function stopSpeech() {
   speechRun++;
   if (!("speechSynthesis" in window)) return;
@@ -2542,6 +2558,7 @@ var Teacher = class {
     this.last = "";
     this.voice = null;
     this.muted = false;
+    TTS.list.push(this);
     if ("speechSynthesis" in window) {
       const pick = () => {
         this.voices = speechSynthesis.getVoices().filter((v) => v.lang && v.lang.toLowerCase().startsWith("ko"));
@@ -6756,18 +6773,19 @@ Object.assign(Game.prototype, {
       this.errorsInRow[d.index] = 0;
       chime("ok");
       this.teacher.say("깨끗해요! 잘 헹궜어요.", "happy");
-      rc.timer = setTimeout(() => this.rc === rc && this.rcPass("model"), 2400);
+      // 결과를 잠깐 보여 주고, "깨끗해요! 잘 헹궜어요."를 끝까지 말한 뒤에 넘어간다
+      rc.timer = setTimeout(() => whenQuiet(() => this.rc === rc && this.rcPass("model"), 5e3, () => this.rc === rc), 1400);
       return;
     }
     if (res.result === "unsure") {
       rc.unsure++;
       this.teacher.say(rc.unsure >= 2 ? "잘 안 보여요. 그릇을 상자 안에 크게, 밝게 비춰 봐요. 눈으로 봐서 깨끗하면 엄지 척을 해도 돼요." : "잘 안 보여요. 그릇을 흰 상자 안에 크게, 밝게 비추고 가만히 있어요.", "help");
-      rc.timer = setTimeout(() => {
+      rc.timer = setTimeout(() => whenQuiet(() => {
         if (this.rc !== rc) return;
         rc.state = "wait";
         rc.needMove = true;
         rc.moveSince = 0;
-      }, 2200);
+      }, 6e3, () => this.rc === rc), 1400);
       return;
     }
     this.log.checks.push(entry);
@@ -6780,18 +6798,18 @@ Object.assign(Game.prototype, {
       this.teacher.say(`${res.result === "food" ? "음식물이 남았어요" : "거품이 남았어요"}. 여러 번 어려웠으니 선생님을 불렀어요. 선생님과 같이 확인해요.`, "help");
       this.ui.teacherCall?.(d.name);
       this.requestHelp("check");
-      rc.timer = setTimeout(() => this.rc === rc && this.rcPass("teacher"), 3500);
+      rc.timer = setTimeout(() => whenQuiet(() => this.rc === rc && this.rcPass("teacher"), 7e3, () => this.rc === rc), 1500);
       return;
     }
     this.teacher.say(res.result === "food" ? "음식물이 남았어요. 수세미로 다시 닦아요." : "거품이 남았어요. 물에 다시 헹궈요.", "help");
-    rc.timer = setTimeout(() => {
+    rc.timer = setTimeout(() => whenQuiet(() => {
       if (this.rc !== rc) return;
       this.rcClose();
       this.steps.splice(this.index + 1, 0, ...this.realRedo(d, res.result));
       this.steps[this.index].praiseText = "다시 해 봐요.";
       this.lastConfirm = { by: "check", secs: Math.round(this.st.elapsed * 10) / 10 };
       this.next();
-    }, 2800);
+    }, 5e3, () => this.rc === rc), 1500);
   },
   // 그릇 확인을 마치고 다음 단계로(model: 깨끗하다고 봄 · manual: 눈으로 보고 엄지 척 · teacher: 선생님과 함께)
   rcPass(by) {
@@ -10759,6 +10777,8 @@ var FIX_NAGS = { touch: 1, wrongSide: 1, turnOver: 1, tilt: 1, tiltOther: 1, wat
 var ZONE_NAG_MAX = { noWater: 2, turnOver: 2, wrongSide: 2, touch: 2, tilt: 2, tiltOther: 2, waterOther: 2, closer: 2, otherSide: 3 };
 // 카메라로 봐야 하는 단계인데 카메라를 쓸 수 없는 까닭(넘어가지 않고 기다린다)
 var CAM_WHY = {
+  // v8(12-16 5차): 카메라를 켜는 중(처음 켜기 · 다시 연결)에는 기다리라고만 보여 준다
+  starting: "카메라를 켜고 있어요. 잠깐 기다려요",
   off: "수도꼭지 카메라가 꺼져 있어요",
   server: "문양 인식이 멈췄어요. 다시 찾고 있어요",
   model: "수세미를 알아보는 모델이 없어요"
@@ -10937,6 +10957,8 @@ var KitPractice = class {
   // v7(12-14): 물 단계는 카메라가 있어야 진행한다. 쓸 수 없으면 까닭(CAM_WHY)을 돌려준다
   camNeed(step) {
     if (this.kit.simulated || this.kit.mode !== "itda" || step.kind !== "water") return null;
+    // v8(12-16 5차): 켜는 중이면 8초까지는 '켜고 있어요'로 기다린다(그 뒤에도 안 켜지면 '꺼져 있어요')
+    if (this.kit.camera.status === "finding" || this.kit.camWatch?.busy) return (this.camWaitT || 0) < 8 ? "starting" : "off";
     if (this.kit.camera.status !== "on") return "off";
     if (step.who === "bowl") return this.kit.cam.source === "symbols" ? null : "server";
     return this.camUse(step).sponge ? null : this.camLive?.spongeModel ? "off" : "model";
@@ -11003,12 +11025,13 @@ var KitPractice = class {
     }
     this.camWaitT = (this.camWaitT || 0) + dt;
     if (this.camWaitT < (why === "server" ? 4 : 0.5) || !el.hidden && el.dataset.why === why) return;
-    const first = el.hidden;
+    // 켜는 중으로 보여 주던 때도 처음으로 본다(켜지 못했으면 그때 말한다)
+    const first = el.hidden || el.dataset.why === "starting";
     el.dataset.why = why;
     $3(el, "p").textContent = CAM_WHY[why];
     $3(el, '[data-camwait="on"]').hidden = why !== "off";
     el.hidden = false;
-    if (!first) return;
+    if (!first || why === "starting") return;
     this.event("cameraWait", { why });
     this.teacher.say("카메라가 안 보여요. 선생님을 불러요.", "help");
   }
@@ -13629,10 +13652,11 @@ var TASK_STEP = {
       ctx2.say("좋아요! 설거지를 해 봐요.", "happy");
       f.classList.add("walk");
       ctx2.after(450, () => f.classList.add("zoom"));
-      ctx2.after(1500, () => {
+      // v8(12-16 5차): 그림이 다 커지고(1.5초) '좋아요! 설거지를 해 봐요.'를 끝까지 말한 뒤에 넘어간다
+      ctx2.after(1500, () => ctx2.whenQuiet(() => {
         ctx2.ready();
         ctx2.next();
-      });
+      }));
     });
   },
   onHelp(ctx2) {
@@ -14068,6 +14092,11 @@ var Intro = class {
       el: this.main,
       result: this.result,
       say: (t, mood = "talk") => this.teacher.say(t, mood),
+      // v8(12-16 5차): 지금 말이 끝나면 하기(같은 단계에 있을 때만)
+      whenQuiet: (fn, max = 6e3) => {
+        const c = self._ctx;
+        whenQuiet(fn, max, () => self.active && self._ctx === c);
+      },
       ready: () => this.setReady(true),
       next: () => this.next(true),
       // 'jarip'(같이 해요, 자립) · 'dish'(같이 해요, 설거지): 첫 화면 · 위의 이름 · 배경
@@ -15886,6 +15915,19 @@ $5("#kitLevelBack").addEventListener("click", openConnect);
 function startKitPractice() {
   // v8: 새 연습을 시작할 때 카메라가 정말 그림을 보내는지 보고, 멈췄으면 다시 연결한다(꺼져 있으면 켠다)
   kit.ensureCamera(true);
+  // v8(12-16 5차): 카메라가 켜지는 중이면(최대 3초) 기다렸다가 연습 화면과 첫 안내를 같이 시작한다
+  if (kit.camera.status === "finding" && !kitCamWaited) {
+    kitCamWaited = true;
+    const from = screen;
+    toast("카메라를 켜고 있어요…", 3500);
+    camSettled(3e3).then(() => {
+      $5("#toast").hidden = true;
+      if (screen === from) startKitPractice();
+      kitCamWaited = false;
+    });
+    return;
+  }
+  kitCamWaited = false;
   screen = "kit";
   const sp = SPEED[settings.speed] || SPEED.normal;
   show(null);
@@ -15966,6 +16008,26 @@ function begin() {
     });
     return;
   }
+  // v8(12-16 5차): 화면으로 연습하기 — 학습자 카메라가 켜질 때까지(최대 3초) 기다렸다가 화면과 첫 안내를 같이 시작한다
+  // (카메라를 켜는 동안 브라우저가 잠깐 멈춰서, 말은 먼저 나오고 화면은 늦게 바뀌는 일이 있었다)
+  if (p === "virtual" && !camWaited) {
+    camWaited = true;
+    const from = screen, btn = $5("#startBtn"), label = btn.textContent;
+    const slow = setTimeout(() => {
+      btn.disabled = true;
+      btn.textContent = "카메라를 켜고 있어요…";
+    }, 200);
+    Promise.race([Promise.resolve(virtualCamera()).catch(() => {
+    }).then(() => camSettled(3e3)), new Promise((ok) => setTimeout(ok, 3e3))]).then(() => {
+      clearTimeout(slow);
+      btn.disabled = false;
+      btn.textContent = label;
+      if (screen === from) begin();
+      else camWaited = false;
+    });
+    return;
+  }
+  camWaited = false;
   $5("#summary").classList.add("hidden");
   $5("#modeSelect").classList.add("hidden");
   $5("#start").classList.add("hidden");
@@ -16038,8 +16100,17 @@ async function virtualCamera() {
     if ((kit.camWatch.ago ?? 0) > 1.5 && !kit.camWatch.busy) kit.camWatch.retry(true);
     return;
   }
-  kit.startCamera(want?.deviceId || null, false);
+  return kit.startCamera(want?.deviceId || null, false);
 }
+// v8(12-16 5차): 학습자 카메라가 켜지는 중이면 다 켜질 때까지(최대 ms) 기다린다
+function camSettled(ms = 3e3) {
+  const t0 = performance.now();
+  return new Promise((done) => {
+    const tick = () => kit.camera.status !== "finding" || performance.now() - t0 > ms ? done() : setTimeout(tick, 100);
+    tick();
+  });
+}
+var camWaited = false, kitCamWaited = false;
 // v8(12-16): 어떤 카메라를 쓸지 고르기 — 노트북 카메라 · USB 카메라 · Mac에서는 가까이 있는 아이폰(연속성 카메라)도 목록에 나온다
 // 카메라를 한 번 허용하기 전에는 브라우저가 카메라 이름을 알려 주지 않아서 [카메라 찾기]로 먼저 허용을 받는다
 async function paintCamPick() {
@@ -16253,7 +16324,8 @@ function openPeople() {
   show("#people");
   openAdd(!people.list.length && !CLOUD_ON);
   if (CLOUD_ON && !people.list.length) $5("#people h1").textContent = "선생님이 아직 학습자 명단을 만들지 않았어요";
-  if (people.list.length) kitTeacher.speak("누가 연습해요? 이름을 눌러요.");
+  // v8(12-16 5차): 앞의 말(시작 이야기 등)이 끝난 뒤에 묻는다
+  if (people.list.length) whenQuiet(() => kitTeacher.speak("누가 연습해요? 이름을 눌러요."), 6e3, () => !$5("#people").classList.contains("hidden") && $5("#peopleConfirm").hidden);
 }
 // 이름 적는 칸은 '새 학습자'를 눌렀을 때만 보인다(학습자가 고를 때는 이름표만 보이게)
 function openAdd(on) {

@@ -259,3 +259,16 @@
 #realConnect :is(.k-btn, .primary)[hidden] { display: none; }
 #realConnect #rcNone { min-height: 60px; border: 0; background: #fff; color: var(--ink); font-size: 23px; box-shadow: 0 5px 0 #D4D4DA; margin-bottom: 5px; }
 #realConnect #rcNone:active { transform: translateY(4px); box-shadow: 0 1px 0 #D4D4DA; }
+
+/* ---------- v10(12-16): 안내 한 줄로 보이기 · 키트 연결에서 되돌아가기 ---------- */
+.teacher .bubble { min-width: 0; }
+.k-realkit { width: 100%; min-height: 60px; background: #fff; color: var(--ink); font-size: 22px; box-shadow: 0 5px 0 #D4D4DA; margin-bottom: 5px; }
+.k-realkit[hidden] { display: none; }
+.k-realkit:active { transform: translateY(4px); box-shadow: 0 1px 0 #D4D4DA; }
+
+/* 개발자 설정 > 수도꼭지 카메라: 물줄기 자리 · 수세미 범위 네모 */
+.k-cal-cam { display: grid; gap: 8px; min-width: 0; }
+.k-cal-cam canvas { width: 100%; height: auto; touch-action: none; }
+.k-cal-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.k-cal-mode button { min-height: 44px; padding: 4px 10px; border: 2px solid #D4D4DA; border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.k-cal-mode button[aria-pressed="true"] { border-color: var(--ink); background: var(--accent); color: var(--accent-ink); }

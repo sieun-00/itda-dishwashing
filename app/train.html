@@ -28,7 +28,10 @@
   .sub b { color: var(--ink); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; max-height: 220px; overflow: auto; }
   .thumb { position: relative; border-radius: 6px; overflow: hidden; border: 2px solid transparent; }
+  .thumb { cursor: pointer; }
   .thumb.has { border-color: var(--good); }
+  .thumb.old { border-color: var(--warn); }
+  .thumb svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .thumb img { width: 100%; display: block; }
   .thumb button { position: absolute; top: 2px; right: 2px; padding: 0 6px; font-size: 12px; line-height: 18px; }
   .thumb span { position: absolute; left: 3px; bottom: 2px; font-size: 11px; color: #fff; text-shadow: 0 0 3px #000; }
@@ -63,7 +66,7 @@
 <main>
   <section class="card">
     <div class="stage"><video id="video" playsinline muted></video><canvas id="overlay"></canvas></div>
-    <p class="sub" id="liveText">학습한 모델이 있으면 화면 위에 찾은 수세미를 상자로 그려요. 파란 점선 = 물줄기로 보는 가운데 영역(앱의 개발자 설정 &gt; 수도꼭지 카메라에서 바꿔요).</p>
+    <p class="sub" id="liveText">학습한 모델이 있으면 화면 위에 찾은 수세미를 그려요. 파란 점선 = 수세미를 물줄기 아래로 볼 범위(앱의 개발자 설정 &gt; 수도꼭지 카메라에서 그려요).</p>
     <div class="row">
       <label class="sub"><input type="checkbox" id="liveSponge"> 수세미 실시간 확인</label>
     </div>
@@ -73,14 +76,19 @@
 
     <div data-panel="sponge">
       <p class="sub">수도꼭지 카메라로 사진을 모아 <b>수세미가 어디 있는지</b> 학습해요. 흑백 카메라라 색은 쓰지 않고 모양과 구멍 무늬를 봐요.<br>
-      수세미가 있는 사진은 상자를 그려서, 없는 사진은 그대로 저장해요. <b>있음 100장 · 없음 100장</b> 정도부터 시작해요(물 · 거품 · 손에 쥔 모습 · 거리 · 각도를 골고루).</p>
+      수세미가 있는 사진은 <b>귀퉁이 점 4개</b>를 찍어서, 없는 사진은 그대로 저장해요. <b>있음 100장 · 없음 100장</b> 정도부터 시작해요(삐딱하게 · 손에 쥔 모습 · 귀퉁이가 가려진 모습 · 거리 · 거품을 골고루).</p>
       <div class="row">
         <button id="snap" class="key">사진 찍기 (스페이스)</button>
         <button id="burst">수세미 없는 장면 연속 찍기 (10초)</button>
       </div>
       <div id="editWrap" hidden>
         <canvas id="editor"></canvas>
-        <p class="sub">수세미를 끌어서 상자로 감싸요.</p>
+        <p class="sub" id="editHelp"></p>
+        <p class="sub">점은 끌어서 옮겨요. <b>가려지거나 화면 밖으로 나간 귀퉁이</b>는 있을 것 같은 자리에 찍고, 그 점을 <b>한 번 더 눌러</b> 빈 동그라미(가려짐)로 바꿔요.</p>
+        <div class="row">
+          <button id="dotUndo" disabled>마지막 점 지우기 (Z)</button>
+          <button id="dotClear" disabled>점 모두 지우기</button>
+        </div>
         <div class="row">
           <button id="saveHas" class="key" disabled>수세미 있음으로 저장 (Enter)</button>
           <button id="saveNo">수세미 없음으로 저장 (N)</button>
@@ -92,8 +100,7 @@
       <h3>학습</h3>
       <div class="row"><button id="spongeTrain" class="key">수세미 학습하기</button><button id="spongeApply" disabled>앱에 적용(이 컴퓨터)</button><button id="spongeExport" disabled>모델 파일 내보내기</button></div>
       <div class="log" id="spongeLog">사진을 모은 뒤 학습해요.</div>
-      <div class="row sub">물줄기 아래로 볼 최소 크기 <input type="range" id="near" min="0" max="0.6" step="0.01" value="0"> <span id="nearVal">0%</span></div>
-      <p class="sub">수도꼭지 바로 아래에 댔을 때만 '물에 닿음'으로 보게 하려면, 실시간 확인을 켜고 수세미를 물줄기 아래에 댄 크기보다 조금 작게 맞춘 뒤 '앱에 적용'을 눌러요.</p>
+      <p class="sub">수세미를 <b>물줄기 아래로 볼 범위</b>와 <b>가장 작은 크기</b>는 앱의 [개발자 설정] → [수도꼭지 카메라]에서 정해요.</p>
     </div>
 
     <h3>앱에 적용된 모델</h3>

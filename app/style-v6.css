@@ -454,6 +454,9 @@ body[data-brand="jarip"] .k-stage.k-hero { background: #FFFFFF url("assets/illus
 .task-frame .map-pin.go .map-label { transition: background-color 0.18s, color 0.18s; }
 .task-frame .map-pin.go:hover .map-dot, .task-frame .map-pin.go:focus-visible .map-dot, .task-frame .map-pin.go.picked .map-dot { background: var(--accent); color: var(--accent-ink); transform: scale(1.08); }
 .task-frame .map-pin.go:hover .map-label, .task-frame .map-pin.go:focus-visible .map-label, .task-frame .map-pin.go.picked .map-label { background: var(--accent); color: var(--accent-ink); }
+/* 고른 설거지 단추는 지도가 커지는 동안에도 노란색으로 남아 있다가 다음 단계로 넘어간다.
+   지도가 2.8배로 커지므로 단추는 절반으로 줄여 처음의 1.4배로 보이게 한다 */
+.map-frame.task-frame.zoom .map-pin.picked { opacity: 1; scale: 0.5; transform-origin: 0 0; transition: scale 1.1s cubic-bezier(0.6, 0, 0.2, 1); }
 .task-frame .map-pin.go:focus-visible { outline: none; }
 .task-frame .map-pin.go:focus-visible .map-label { outline: 3px solid var(--ink); outline-offset: 2px; }
 .task-frame .map-pin.idle { cursor: default; -webkit-tap-highlight-color: transparent; user-select: none; }

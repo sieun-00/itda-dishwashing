@@ -2585,6 +2585,8 @@ function shortLines(text) {
   }
   return out;
 }
+// 선생님 호출 중에 나오는 말: 말풍선을 연한 다홍색으로(style-v8.css의 .teacher.calling, 선생님 화면과 같은 색)
+var CALL_SAY = /선생님을 불렀어요|갈게요\. 잠깐 기다려요/;
 var Teacher = class {
   constructor(root) {
     this.root = root;
@@ -2643,6 +2645,7 @@ var Teacher = class {
     this.lines = lines;
     this.onEnd = onEnd;
     this.last = lines.map((l) => l.say).join(" ");
+    this.root.classList.toggle("calling", CALL_SAY.test(this.last));
     this.root.dataset.mood = mood;
     this.after = null;
     const run = this.lineRun = {}, queue = lines.slice();
@@ -2684,6 +2687,7 @@ var Teacher = class {
   setText(text) {
     const put = () => {
       this.text.textContent = text;
+      this.root.classList.toggle("calling", CALL_SAY.test(text));
       this.fitLine();
     };
     if (this.wait) this.wait.after = text;
@@ -17426,7 +17430,7 @@ function paintScreen(c, w, h3) {
   const say = teacher.last;
   if (say) {
     // 선생님 호출 중에 나오는 말은 선생님 화면에서 다홍색으로 보인다(teacher.css의 .say-line.call과 같은 색)
-    const call = /선생님을 불렀어요|갈게요\. 잠깐 기다려요/.test(say);
+    const call = CALL_SAY.test(say);
     c.fillStyle = call ? "#FFD3C7" : "rgba(255,255,255,0.9)";
     c.fillRect(0, h3 - 40, w, 40);
     c.fillStyle = call ? "#8A2E08" : "#103A3E";

@@ -13825,6 +13825,66 @@ function taskFrame() {
     </div>
   </div>`);
 }
+// 12-17: 다른 할 일의 동기부여 영상. 파일이 있는 할 일만 단추가 눌리고, 누르면 영상만 보여 준다(연습으로는 넘어가지 않음).
+// 영상이 끝나면 마지막 화면에서 멈추고, 왼쪽 위 '지도로 돌아가기'로 할 일 고르기 지도로 돌아온다.
+// 새 영상은 아래 자리에 같은 이름으로 파일만 넣으면 그 단추가 저절로 눌리게 된다
+var TASK_VIDEOS = {
+  clean: { src: "assets/video/motivation_clean.mp4", poster: "assets/video/motivation_clean_poster.jpg", label: "방 청소" },
+  washer: { src: "assets/video/motivation_washer.mp4", poster: "assets/video/motivation_washer_poster.jpg", label: "세탁기" },
+  bath: { src: "assets/video/motivation_bath.mp4", poster: "assets/video/motivation_bath_poster.jpg", label: "목욕" },
+  out: { src: "assets/video/motivation_out.mp4", poster: "assets/video/motivation_out_poster.jpg", label: "버스 타고 외출" }
+};
+function openTaskVideo(id, ctx2) {
+  const video = TASK_VIDEOS[id];
+  if (!video || document.querySelector(".task-video")) return;
+  stopSpeech();
+  const sec = document.createElement("section");
+  sec.className = "k-screen k-guide task-video";
+  sec.setAttribute("aria-label", `${video.label} 영상`);
+  sec.innerHTML = `<div class="k-guide-top">
+      <button type="button" class="k-link" data-tv="back"><i class="ic" data-ic="back" aria-hidden="true"></i>지도로 돌아가기</button>
+    </div>
+    <div class="k-guide-main"></div>`;
+  document.body.append(sec);
+  fillIcons(sec);
+  ctx2.log("pick", { text: `${video.label} 영상` });
+  // 끝까지 봐도 다음으로 넘어가지 않는다(마지막 화면에 머문다)
+  const stop = playVideo(sec.querySelector(".k-guide-main"), video, {
+    onEnd: () => ctx2.log("pick", { text: `${video.label} 영상을 끝까지 봤어요` }),
+    onFail: () => {
+    }
+  });
+  const close = () => {
+    stop?.();
+    sec.remove();
+    removeEventListener("keydown", onKey, true);
+    ctx2.el.querySelector(".task-pin.picked")?.classList.remove("picked");
+  };
+  const onKey = (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    }
+  };
+  addEventListener("keydown", onKey, true);
+  sec.querySelector('[data-tv="back"]').addEventListener("click", close);
+}
+// 영상 파일이 있는 할 일 단추만 눌리게 바꾼다
+function wakeTaskPins(f) {
+  for (const [id, video] of Object.entries(TASK_VIDEOS)) {
+    const pin = f.querySelector(`.task-pin.idle[data-pin="${id}"]`);
+    if (!pin) continue;
+    videoExists(video.src).then((ok) => {
+      if (!ok || !pin.isConnected) return;
+      pin.classList.remove("idle");
+      pin.classList.add("go", "vid");
+      pin.setAttribute("role", "button");
+      pin.setAttribute("tabindex", "0");
+      pin.setAttribute("aria-label", `${video.label} 영상 보기`);
+    });
+  }
+}
 // v7: 할 일 고르기 바로 앞에 보여 주는 '혼자 사는 집'(동기부여 영상에서 뺀 장면)
 var HOUSE_STEP = {
   id: "house",
@@ -13845,8 +13905,25 @@ var TASK_STEP = {
     ctx2.brand("jarip");
     const f = taskFrame();
     el.append(f);
+    wakeTaskPins(f);
     let going = false;
+    // 12-17: 영상이 있는 다른 할 일은 영상만 보여 준다
+    const openVid = (pin) => {
+      if (going) return;
+      pin.classList.add("picked");
+      chime("ok");
+      openTaskVideo(pin.dataset.pin, ctx2);
+    };
+    f.addEventListener("keydown", (e) => {
+      const pin = e.target.closest?.(".task-pin.vid");
+      if (!pin || e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      e.stopPropagation();
+      openVid(pin);
+    });
     f.addEventListener("click", (e) => {
+      const vid = e.target.closest(".task-pin.vid");
+      if (vid) return openVid(vid);
       const pin = e.target.closest(".task-pin.go");
       if (!pin || going) return;
       going = true;

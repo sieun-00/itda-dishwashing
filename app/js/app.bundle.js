@@ -11460,7 +11460,8 @@ var KitPractice = class {
     // v7: 카메라 학습 — 물줄기 아래에서 찾은 수세미는 수도꼭지 카메라가 본 것으로 넣는다
     const use = offline ? { sponge: false } : this.camUse(step), L = this.camLive, now = performance.now();
     if (use.sponge) {
-      const seen = this.spongeSure(L, now) && sig.cam.seen !== "bowl";
+      // 점 4개 모델은 그릇 문양이 보여도 수세미를 믿는다: 수세미를 쥔 손끝 · 수세미 구멍이 문양으로 잘못 읽혀서 막히곤 했다(12-17, 수세미 사진 64장 중 16장)
+      const seen = this.spongeSure(L, now) && (L.spongeModel.v === 2 || sig.cam.seen !== "bowl");
       // 보이지만 화면 가운데(물줄기)가 아니면 '가운데로 옮겨요'라고 알려 준다
       const off = !seen && L.sponge.found && L.sponge.near && !L.sponge.mid && now - L.sponge.at < 800;
       sig.cam = { ...sig.cam, active: true, seen: seen ? "scrub" : sig.cam.seen === "bowl" ? "bowl" : null, zone: seen ? null : sig.cam.zone, spongeOff: off };

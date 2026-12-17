@@ -12970,9 +12970,9 @@ function whyCard(kind) {
 }
 var MAP_SPOTS = {
   dish: { x: 735, y: 92 },
-  dishwasher: { x: 852, y: 92 },
+  washer: { x: 852, y: 92 },
   clean: { x: 245, y: 168 },
-  laundry: { x: 362, y: 404 },
+  bath: { x: 362, y: 404 },
   out: { x: 186, y: 334 },
   me: { x: 112, y: 468 }
 };
@@ -13432,16 +13432,17 @@ var h = (html) => {
 };
 var PINS = [
   { id: "dish", label: "설거지", icon: "bowl", on: true },
-  { id: "dishwasher", label: "식기세척기", icon: "dw" },
+  { id: "washer", label: "세탁기", icon: "washer" },
   { id: "clean", label: "방 청소", icon: "broom" },
-  { id: "laundry", label: "빨래", icon: "shirt" },
+  { id: "bath", label: "목욕", icon: "bath" },
   { id: "out", label: "버스 타고 외출", icon: "bus" }
 ];
 var PIN_ICONS = {
   bowl: '<path d="M3 11h18a9 9 0 0 1-18 0Z"/><path d="M8.5 20h7"/>',
-  dw: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 8h16"/><circle cx="12" cy="14.5" r="3.5"/>',
+  washer: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 8h16"/><circle cx="12" cy="14.5" r="3.5"/>',
   broom: '<path d="M14 3 9.5 12"/><path d="M6 12h7l2 9H4Z"/><path d="M8 16v5M11 16v5"/>',
-  shirt: '<path d="M8 4 4 7l2 4 2-1v10h8V10l2 1 2-4-4-3c-1 2-2.5 3-4 3S9 6 8 4Z"/>',
+  // 샤워기가 달린 욕조 + 거품
+  bath: '<path d="M2.5 12.5h19"/><path d="M4 12.5v2.5a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4v-2.5"/><path d="M7.5 19 6.5 21M16.5 19l1 2"/><path d="M5.5 12.5V5.4a2.4 2.4 0 0 1 4.7-.7"/><path d="M8.4 6.6 12 4.6"/><circle cx="13" cy="9" r="1.3"/><circle cx="17" cy="7" r="1.7"/>',
   bus: '<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16"/><circle cx="8" cy="15" r="1"/><circle cx="16" cy="15" r="1"/><path d="M7 18v3M17 18v3"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>'
@@ -13794,9 +13795,9 @@ var V64 = {
 };
 var TASK_SPOTS = {
   dish: { x: 712, y: 128 },
-  dishwasher: { x: 858, y: 300 },
+  washer: { x: 858, y: 300 },
   clean: { x: 300, y: 150 },
-  laundry: { x: 340, y: 372 },
+  bath: { x: 340, y: 372 },
   out: { x: 152, y: 362 },
   me: { x: 520, y: 432 }
 };

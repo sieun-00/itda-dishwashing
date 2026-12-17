@@ -17424,9 +17424,11 @@ function paintScreen(c, w, h3) {
   c.drawImage(canvas, 0, 0, w, h3);
   const say = teacher.last;
   if (say) {
-    c.fillStyle = "rgba(255,255,255,0.9)";
+    // 선생님 호출 중에 나오는 말은 선생님 화면에서 다홍색으로 보인다(teacher.css의 .say-line.call과 같은 색)
+    const call = /선생님을 불렀어요|갈게요\. 잠깐 기다려요/.test(say);
+    c.fillStyle = call ? "#FFD3C7" : "rgba(255,255,255,0.9)";
     c.fillRect(0, h3 - 40, w, 40);
-    c.fillStyle = "#103A3E";
+    c.fillStyle = call ? "#8A2E08" : "#103A3E";
     c.font = "700 16px NanumSquareRound, sans-serif";
     c.fillText(say.length > 56 ? say.slice(0, 55) + "…" : say, 10, h3 - 14);
   }

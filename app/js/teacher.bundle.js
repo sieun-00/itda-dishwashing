@@ -611,6 +611,8 @@ var timeOfRun = (t) => {
 $("#showSay").addEventListener("change", paintLog);
 var TASK_TEXT = { kit: "키트로 연습", real: "실전 연습", dish: "화면으로 연습", virtual: "화면으로 연습", intro: "시작 이야기" };
 var taskText = (s) => (TASK_TEXT[s.task] || "") + ((s.task === "dish" || s.task === "virtual") && s.mode === "touch" ? "(마우스)" : "");
+// 선생님 호출 중에 나오는 말(말풍선 줄을 다홍색으로)
+var CALL_SAY = /선생님을 불렀어요|갈게요\. 잠깐 기다려요/;
 function render(d, quiet = false) {
   const s = d.state;
   const age = d.age;
@@ -644,6 +646,7 @@ function render(d, quiet = false) {
   const say = $("#sayLine");
   say.hidden = !s.say;
   say.textContent = s.say || "";
+  say.classList.toggle("call", CALL_SAY.test(s.say || ""));
   // 단계 한 줄
   const stages = s.stages || [];
   const idx = s.finished ? stages.length : stages.findIndex((x) => x.id === s.stage);

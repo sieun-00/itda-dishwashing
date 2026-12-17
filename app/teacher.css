@@ -90,6 +90,8 @@ main.live { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: mi
 /* 안내 문장은 화면 아래에 따로 둔다(연습 그림을 가리지 않게) */
 .view:has(.say-line:not([hidden])) img { height: calc(100% - 44px); }
 .say-line { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; height: 44px; margin: 0; padding: 0 16px; line-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: #fff; font-size: 17px; font-weight: 700; text-align: center; }
+/* 선생님 호출 중("선생님을 불렀어요" · "지금 갈게요")에는 연한 다홍색으로 알린다 */
+.say-line.call { background: #FFD3C7; color: #8A2E08; }
 .cam-state { position: absolute; right: 56px; top: 14px; z-index: 2; padding: 3px 10px; border-radius: 999px; background: #FFF1C2; color: #6B4E00; font-size: 13px; font-weight: 600; }
 .cam-state[data-state="on"] { display: none; }
 .cam-state[data-state="lost"] { background: var(--red-bg); color: var(--red); }

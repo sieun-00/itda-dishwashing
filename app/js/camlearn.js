@@ -474,10 +474,11 @@
     else {
       const W = fr.img.w, H = fr.img.h, src = fr.quad.map((p) => ({ x: p.x * W, y: p.y * H, hidden: p.hidden })), c = midOf(src);
       const long = quadInfo(fr.quad, W, H).size * Math.min(W, H);
-      // 수세미의 긴 변이 화면 짧은 변의 13~85%가 되게(멀리 · 가까이)
-      const want = QH * Math.exp(Math.log(0.13) + R() * Math.log(0.85 / 0.13)), keep = R() < 0.35;
+      // 절반은 찍은 자리 · 방향 가까이에서 조금만 흔들고, 절반은 크게 바꾼다(긴 변이 화면 짧은 변의 22~100%)
+      // 12-17: 예전에는 너무 세게 바꿔서(13~85% · 대부분 크게) 정해진 횟수 안에 다 배우지 못했다
+      const want = QH * Math.exp(Math.log(0.22) + R() * Math.log(1 / 0.22)), keep = R() < 0.5;
       const k = keep ? QW / W * (0.85 + R() * 0.35) : clamp(want / long, QW / W * 0.3, QW / W * 3);
-      const view = viewOf(k, keep ? (R() - 0.5) * 0.4 : R() * Math.PI * 2, R() < 0.5, c.x, c.y, QW * (0.15 + R() * 0.7), QH * (0.15 + R() * 0.7));
+      const view = viewOf(k, keep ? (R() - 0.5) * 0.4 : R() * Math.PI * 2, R() < 0.5, c.x, c.y, keep ? c.x * QW / W + (R() - 0.5) * 24 : QW * (0.15 + R() * 0.7), keep ? c.y * QH / H + (R() - 0.5) * 16 : QH * (0.15 + R() * 0.7));
       q = src.map((p) => ({ ...view.to(p.x, p.y), hidden: p.hidden }));
       // 가끔 다른 배경(수세미 없는 사진)에 옮겨 놓는다. 사진을 많이 줄이면 바깥이 비므로 그때는 늘 옮긴다
       const swap = bgs.length && src.every((p) => !p.hidden) && (k < QW / W * 0.75 ? R() < 0.85 : R() < 0.3);
@@ -493,7 +494,7 @@
         drawView(fr, view, x, mask);
       }
       // 손가락 · 거품 · 그릇이 귀퉁이를 가린 것처럼 1~2곳을 덮는다
-      if (R() < 0.55) {
+      if (R() < 0.35) {
         const r0 = quadInfo(q, 1, 1).size, n = R() < 0.6 ? 1 : 2, s = R() * 4 | 0, step = R() < 0.6 ? 1 : 2;
         for (let i = 0; i < n; i++) cover(x, q, q[(s + i * step) % 4], r0 * (0.16 + R() * 0.2), bgs, R);
       }
@@ -557,7 +558,7 @@
       return [s.slice(0, n), s.slice(n)];
     };
     const [vp, tp] = split(all.filter((f) => f.quad)), [vn, tn] = split(all.filter((f) => !f.quad));
-    const net = buildNet(tf), batch = o.batch || 8, steps = o.steps || clamp(Math.round(1000 + frames.length * 4), 1400, 2000);
+    const net = buildNet(tf), batch = o.batch || 8, steps = o.steps || clamp(Math.round(5500 + frames.length * 4), 6000, 7000);
     const opt = tf.train.adam(2e-3);
     const N = QW * QH, M = HW * HH * 2, bx = new Float32Array(batch * N), bt = new Float32Array(batch * M), bw = new Float32Array(batch * M), bv = new Float32Array(batch * M), bu = new Float32Array(batch * M);
     const run = async (set, bgs, from, to, total) => {
@@ -633,6 +634,8 @@
     if (m) localStorage.setItem(KEYS[kind], JSON.stringify(m));
     else localStorage.removeItem(KEYS[kind]);
   }
+  // 둘 중 더 최근에 학습한 모델(같으면 앞의 것). 새 모델 파일을 올리면 예전에 '앱에 적용'한 컴퓨터도 새 모델을 쓴다
+  const newer = (a, b) => a && b ? (b.at || 0) > (a.at || 0) ? b : a : a || b || null;
   // assets/models/<kind>-model.json을 읽는다. why: ok · empty(아직 모델이 아닌 기본 파일) · missing · bad(모델 파일이 아님) · local(파일로 열어서 못 읽음)
   async function fileModelInfo(kind) {
     if (!/^https?:$/.test(location.protocol)) return { model: null, why: "local" };
@@ -693,14 +696,14 @@
       this.from = "없음";
       this.reload();
     }
-    // 이 컴퓨터에 저장한 모델 → 없으면 assets/models/의 파일
+    // 이 컴퓨터에 저장한 모델과 assets/models/의 파일 중 더 최근에 학습한 것
     async reload() {
       let s = loadModel("sponge");
       this.from = s ? "이 컴퓨터" : "없음";
       this.spongeModel = s;
       const f = await fileModelInfo("sponge");
       this.fileWhy = f.why;
-      if (!s && f.model) {
+      if (f.model && newer(s, f.model) === f.model) {
         this.spongeModel = f.model;
         this.from = "모델 파일";
       }
@@ -779,5 +782,5 @@
     }
   }
 
-  window.CamLearn = { WORK_W, KEYS, grayOf, detect, detectQuad, quadInfo, orderQuad, trainQuads, inZone, areaNow, okArea, AREA_KEY, Live, loadModel, saveModel, fileModel, fileModelInfo, FILE_WHY };
+  window.CamLearn = { WORK_W, KEYS, grayOf, detect, detectQuad, quadInfo, orderQuad, trainQuads, inZone, areaNow, okArea, AREA_KEY, Live, loadModel, saveModel, newer, fileModel, fileModelInfo, FILE_WHY };
 })();

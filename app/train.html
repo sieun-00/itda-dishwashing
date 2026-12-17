@@ -96,6 +96,7 @@
         </div>
       </div>
       <h3>모은 사진 <span id="spongeCount" class="pill">0장</span></h3>
+      <p class="sub">사진과 라벨은 <b>이 브라우저 안에만</b> 저장돼요(인터넷 · 깃허브로 올라가지 않아요). <span id="backupState" class="pill"></span></p>
       <div class="grid" id="spongeGrid"></div>
       <h3>학습</h3>
       <div class="row"><button id="spongeTrain" class="key">수세미 학습하기</button><button id="spongeApply" disabled>앱에 적용(이 컴퓨터)</button><button id="spongeExport" disabled>모델 파일 내보내기</button></div>
@@ -105,7 +106,7 @@
 
     <h3>앱에 적용된 모델</h3>
     <p class="sub" id="applied"></p>
-    <p class="sub">다른 컴퓨터에서도 쓰려면 '모델 파일 내보내기'로 받은 <b>sponge-model.json</b>을 <b>app\assets\models</b> 폴더에 넣어요. 이 컴퓨터에 적용한 모델이 있으면 그것을 먼저 써요.</p>
+    <p class="sub">다른 컴퓨터에서도 쓰려면 '모델 파일 내보내기'로 받은 <b>sponge-model.json</b>을 <b>app\assets\models</b> 폴더에 넣어요. 이 컴퓨터에 적용한 모델과 모델 파일 중 <b>더 최근에 학습한 것</b>을 써요.</p>
     <div class="row"><button id="clearApplied">이 컴퓨터에 적용한 모델 지우기</button></div>
   </section>
 </main>

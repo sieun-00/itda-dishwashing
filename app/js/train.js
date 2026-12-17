@@ -173,7 +173,7 @@
   async function saveShot(has) {
     if (!shot || has && $("#saveHas").disabled) return;
     const r3 = (v) => Math.round(v * 1e4) / 1e4, quad = has ? C.orderQuad(dots).map((p) => ({ x: r3(p.x), y: r3(p.y), hidden: !!p.hidden })) : null;
-    if (editing) await put("sponge", { id: editing.id, blob: editing.blob, at: editing.at, box: null, quad });
+    if (editing) await put("sponge", { id: editing.id, blob: editing.blob, at: editing.at, edit: Date.now(), box: null, quad });
     else await add("sponge", { blob: await toBlob(shot), box: null, quad, at: Date.now() });
     closeEditor();
     refreshSponge();
@@ -210,6 +210,7 @@
     const rows = await all("sponge");
     urls.forEach((u) => URL.revokeObjectURL(u));
     urls = [];
+    showBackup(rows);
     const has = rows.filter((r) => r.quad).length, old = rows.filter((r) => r.box && !r.quad).length;
     $("#spongeCount").textContent = `있음 ${has}장 · 없음 ${rows.length - has - old}장` + (old ? ` · 점 4개 다시 찍기 ${old}장` : "");
     const grid = $("#spongeGrid");
@@ -241,6 +242,20 @@
       grid.appendChild(d);
     }
   }
+  // ---------- 사진 지키기 ----------
+  // 사진 · 라벨은 이 브라우저 안에만 있다. 브라우저가 공간이 모자랄 때 마음대로 지우지 않게 부탁하고, 파일로 내보내지 않은 사진을 알려 준다
+  const BACKUP = "cam.backupAt";
+  let kept = null;
+  function showBackup(rows) {
+    const at = +localStorage.getItem(BACKUP) || 0, left = rows.filter((r) => (r.edit || r.at || 0) > at).length, el = $("#backupState");
+    el.classList.toggle("good", !left);
+    el.textContent = !rows.length ? "사진이 없어요" : left ? `파일로 내보내지 않은 사진 ${left}장 — '데이터 내보내기'를 눌러 두세요` : `모두 내보냈어요(${new Date(at).toLocaleString()})`;
+    el.title = kept ? "브라우저가 사진을 마음대로 지우지 않게 해 두었어요" : "브라우저가 저장 공간을 정리하면 사진이 지워질 수 있어요";
+  }
+  navigator.storage?.persist?.().then((ok) => {
+    kept = ok;
+    refreshSponge();
+  }).catch(() => {});
   function blobImage(blob) {
     return new Promise((res, rej) => {
       const im = new Image();
@@ -262,7 +277,7 @@
     const use = rows.filter((r) => r.quad || !r.box), has = use.filter((r) => r.quad).length;
     if (has < 5 || use.length - has < 5) return say("#spongeLog", `귀퉁이 점 4개를 찍은 사진과 수세미 없는 사진이 각각 5장 이상 있어야 해요(지금 있음 ${has} · 없음 ${use.length - has}${rows.length > use.length ? ` · 예전 상자 사진 ${rows.length - use.length}장은 눌러서 점 4개를 다시 찍어요` : ""}).`);
     $("#spongeTrain").disabled = true;
-    say("#spongeLog", `사진 ${use.length}장을 읽는 중… 학습은 몇 분 걸려요. 이 창을 켜 두세요.`);
+    say("#spongeLog", `사진 ${use.length}장을 읽는 중… 학습은 10~15분쯤 걸려요(컴퓨터마다 달라요). 이 창을 앞에 켜 두세요.`);
     const t0 = performance.now();
     try {
       const frames = [];
@@ -287,9 +302,9 @@
     }
     $("#spongeTrain").disabled = false;
   };
-  // 앱에 적용한 모델(이 컴퓨터)이 없으면 assets/models/sponge-model.json을 쓴다(앱과 같은 순서)
+  // 앱에 적용한 모델(이 컴퓨터)과 assets/models/sponge-model.json 중 더 최근에 학습한 것을 쓴다(앱과 같은 순서)
   let spongeFile = null, spongeFileWhy = "";
-  const curSponge = () => spongeTrained || spongeModel || spongeFile;
+  const curSponge = () => spongeTrained || C.newer(spongeModel, spongeFile);
   $("#spongeApply").onclick = () => {
     const m = curSponge();
     if (!m) return;
@@ -389,11 +404,14 @@
     f.readAsDataURL(blob);
   });
   $("#dataExport").onclick = async () => {
-    const sp = await all("sponge");
+    const t = Date.now(), sp = await all("sponge");
+    if (!sp.length) return say("#spongeLog", "내보낼 사진이 없어요.");
     download(`camlearn-data-${new Date().toISOString().slice(0, 10)}.json`, {
       v: 2,
       sponge: await Promise.all(sp.map(async (r) => ({ box: r.box || null, quad: r.quad || null, at: r.at, img: await toData(r.blob) })))
     });
+    localStorage.setItem(BACKUP, t);
+    showBackup(sp);
   };
   $("#dataImportBtn").onclick = () => $("#dataImport").click();
   $("#dataImport").onchange = async () => {
@@ -401,8 +419,10 @@
     if (!f) return;
     try {
       const d = JSON.parse(await f.text());
-      for (const r of d.sponge || []) await add("sponge", { box: r.box || null, quad: Array.isArray(r.quad) && r.quad.length === 4 ? r.quad : null, at: r.at || Date.now(), blob: await (await fetch(r.img)).blob() });
-      say("#spongeLog", `불러왔어요: 사진 ${(d.sponge || []).length}장`);
+      // 같은 사진(찍은 시각이 같음)이 이미 있으면 두 번 넣지 않는다
+      const have = new Set((await all("sponge")).map((r) => r.at)), fresh = (d.sponge || []).filter((r) => !have.has(r.at));
+      for (const r of fresh) await add("sponge", { box: r.box || null, quad: Array.isArray(r.quad) && r.quad.length === 4 ? r.quad : null, at: r.at || Date.now(), blob: await (await fetch(r.img)).blob() });
+      say("#spongeLog", `불러왔어요: 사진 ${fresh.length}장${fresh.length < (d.sponge || []).length ? ` (이미 있는 ${d.sponge.length - fresh.length}장은 건너뜀)` : ""}`);
     } catch (err) {
       say("#spongeLog", "불러오지 못했어요: " + err.message);
     }
@@ -411,14 +431,14 @@
   };
 
   function showApplied() {
-    const s = C.loadModel("sponge") || spongeFile;
+    const s = C.newer(C.loadModel("sponge"), spongeFile);
     const pct = (v) => v == null ? "-" : Math.round(v * 100) + "%";
     const sum = (m) => `${m.v === 2 ? "점 4개 방식" : "예전 상자 방식"} · ${new Date(m.at).toLocaleString()} 학습 · 있음 ${m.n?.has ?? "?"}장 · 없음 ${m.n?.no ?? "?"}장 · 검증 찾음 ${pct(m.stats?.hit)} · 잘못 찾음 ${pct(m.stats?.fa)}${m.stats?.err != null ? ` · 귀퉁이 빗나감 ${pct(m.stats.err)}` : ""}`;
     const mine = C.loadModel("sponge");
     $("#applied").innerHTML = [
       `이 컴퓨터에 적용한 모델: ${mine ? sum(mine) : "없음"}`,
       `모델 파일(app/assets/models/sponge-model.json): ${spongeFile ? sum(spongeFile) : C.FILE_WHY[spongeFileWhy] || "읽는 중"}`,
-      s ? `→ 앱은 ${mine ? "이 컴퓨터에 적용한 모델" : "모델 파일"}을 써요.` : "→ 앱에서 쓸 모델이 없어요. 수세미 단계는 화면이 안내만 해요."
+      s ? `→ 앱은 ${s === spongeFile ? "모델 파일" : "이 컴퓨터에 적용한 모델"}을 써요(더 최근에 학습한 것).` : "→ 앱에서 쓸 모델이 없어요. 수세미 단계는 화면이 안내만 해요."
     ].join("<br>");
   }
   $("#clearApplied").onclick = () => {
